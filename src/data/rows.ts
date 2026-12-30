@@ -12,6 +12,7 @@ export type WorkRow = {
 };
 export type EventRow = { id: string; work_id: string; name: string; date: string; place: string; is_done: number };
 export type PaymentRow = { id: string; work_id: string; name: string; amount: number; date: string; method: string };
+export type ExpenseRow = { id: string; work_id: string; category: string; note: string; amount: number; date: string };
 export type PersonRow = { id: string; name: string; phone: string | null; role: string | null };
 export type PayoutRow = { id: string; crew_work_id: string; amount: number; date: string };
 export type ItemRow = {
@@ -29,11 +30,13 @@ export type WorkType = {
 };
 
 export const METHODS = ['Cash', 'UPI', 'Bank'];
+export const EXPENSE_TYPES = ['Travel', 'Food', 'Stay', 'Rent', 'Printing', 'Other'];
 
 export const WORK_TYPES = 'SELECT * FROM work_types ORDER BY sort_order';
 export const WORK = 'SELECT * FROM works WHERE id = ?';
 export const EVENTS_FOR_WORK = 'SELECT * FROM events WHERE work_id = ? ORDER BY date, rowid';
 export const PAYMENTS_FOR_WORK = 'SELECT * FROM payments WHERE work_id = ? ORDER BY date, rowid';
+export const EXPENSES_FOR_WORK = 'SELECT * FROM expenses WHERE work_id = ? ORDER BY date, rowid';
 export const ITEMS_FOR_WORK = 'SELECT * FROM items WHERE work_id = ? ORDER BY rowid';
 export const PEOPLE = 'SELECT * FROM people ORDER BY name COLLATE NOCASE';
 export const QUOTES = 'SELECT * FROM quotes ORDER BY created_at DESC, rowid DESC';

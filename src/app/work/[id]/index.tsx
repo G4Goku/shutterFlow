@@ -17,9 +17,10 @@ import {
   addEvent, deleteEvent, deleteWork, peopleOnEvent, setEventDone, setWorkFinished, updateEvent,
 } from '@/data/repository';
 import {
-  EVENTS_FOR_WORK, ITEMS_FOR_WORK, PAYMENTS_FOR_WORK, type EventRow, type ItemRow, type PaymentRow,
+  EVENTS_FOR_WORK, EXPENSES_FOR_WORK, ITEMS_FOR_WORK, PAYMENTS_FOR_WORK, type EventRow, type ExpenseRow, type ItemRow,
+  type PaymentRow,
 } from '@/data/rows';
-import { balanceDue, crewToPay, paidPart, received, rupees } from '@/data/totals';
+import { balanceDue, crewToPay, expensesTotal, paidPart, received, rupees } from '@/data/totals';
 import { useWork } from '@/data/useWork';
 import { colors } from '@/theme/colors';
 
@@ -36,13 +37,14 @@ export default function Work() {
   const payments = useLoadedRows<PaymentRow>(PAYMENTS_FOR_WORK, [id]);
   const crew = useLoadedRows<CrewPay>(CREW_PAY_FOR_WORK, [id]);
   const items = useRows<ItemRow>(ITEMS_FOR_WORK, [id]);
+  const expenses = useRows<ExpenseRow>(EXPENSES_FOR_WORK, [id]);
   if (!work || !payments || !crew) return <Screen title="" />;
 
   const got = received(payments);
   const toPay = crewToPay(crew);
   const extra = Object.entries(JSON.parse(work.extra_values) as Record<string, string>).filter(([, value]) => value);
-  const open = (pathname: '/work/[id]/payments' | '/work/[id]/crew' | '/work/[id]/items' | '/work/[id]/edit') =>
-    router.push({ pathname, params: { id } });
+  const open = (page: 'payments' | 'crew' | 'items' | 'expenses' | 'edit') =>
+    router.push({ pathname: `/work/[id]/${page}`, params: { id } });
 
   const add = () => openForm({
     title: 'Add event', fields: EVENT_FIELDS,
@@ -66,14 +68,14 @@ export default function Work() {
   const remove = async () => {
     const yes = await confirm({
       title: `Delete ${work.client}?`,
-      message: 'Its events, payments, crew pay and items are deleted too. This cannot be undone.', yes: 'Delete',
+      message: 'Its events, payments, expenses, crew pay and items are deleted too. This cannot be undone.', yes: 'Delete',
     });
     if (!yes) return;
     router.dismissTo('/');
     attempt(deleteWork(db, id));
   };
   const menu = () => openMenu(work.client, [
-    { label: 'Edit details', onPress: () => open('/work/[id]/edit') },
+    { label: 'Edit details', onPress: () => open('edit') },
     {
       label: work.is_finished ? 'Open it again' : 'Mark as finished',
       onPress: () => attempt(setWorkFinished(db, id, !work.is_finished)),
@@ -88,7 +90,7 @@ export default function Work() {
       title={work.client} sub={work.is_finished ? `${work.type_name}, finished` : work.type_name}
       right={<RoundButton icon="dots" label="More" onPress={menu} />}
     >
-      <Card style={styles.money} onPress={() => open('/work/[id]/payments')}>
+      <Card style={styles.money} onPress={() => open('payments')}>
         <PaidRing size={64} part={paidPart(work.budget, got)} icon={work.icon_key} />
         <View style={styles.fill}>
           <View style={styles.amounts}>
@@ -126,19 +128,32 @@ export default function Work() {
       </Card>
 
       <View style={styles.pair}>
-        <Card style={styles.tile} onPress={() => open('/work/[id]/crew')}>
+        <Card style={styles.tile} onPress={() => open('crew')}>
           <Txt w={700}>People</Txt>
           <Txt size={14} color="muted">{crew.length === 1 ? '1 person' : `${crew.length} people`}</Txt>
           <Txt size={14} w={700} color={toPay ? 'due' : crew.length ? 'ok' : 'primary'}>
             {toPay ? `${rupees(toPay)} to pay` : crew.length ? 'All paid' : 'Add people'}
           </Txt>
         </Card>
-        <Card style={styles.tile} onPress={() => open('/work/[id]/items')}>
+        <Card style={styles.tile} onPress={() => open('items')}>
           <Txt w={700}>Items</Txt>
           <Txt size={14} color="muted">{items.filter((item) => item.delivered_on).length} of {items.length} delivered</Txt>
           <Txt size={14} w={700} color="primary">See list</Txt>
         </Card>
       </View>
+
+      <Card style={styles.expenses} onPress={() => open('expenses')}>
+        <View style={styles.fill}>
+          <Txt w={700}>Other expenses</Txt>
+          <Txt size={14} color="muted">
+            {expenses.length > 0 ? [...new Set(expenses.map((expense) => expense.category))].join(', ') : 'Travel, food and more'}
+          </Txt>
+        </View>
+        <Txt size={expenses.length ? 16 : 14} w={700} color={expenses.length ? 'ink' : 'primary'}>
+          {expenses.length > 0 ? rupees(expensesTotal(expenses)) : 'Add expenses'}
+        </Txt>
+        <Icon name="next" size={20} />
+      </Card>
 
       {(!!work.phone || extra.length > 0) && (
         <View>
@@ -190,6 +205,7 @@ const styles = StyleSheet.create({
   eventMain: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   date: { minWidth: 36, alignItems: 'center' },
   none: { paddingBottom: 14 },
+  expenses: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tile: { flex: 1, minHeight: 92, gap: 2 },
   line: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   shrink: { flexShrink: 1 },

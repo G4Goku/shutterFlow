@@ -4,7 +4,10 @@ import { isIsoDate } from './dates';
 import { write } from './repository';
 
 /** Raise this when a table changes, and teach readBackup to accept the older files. */
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
+
+/** Tables that older backup files do not have yet, with the version that added them. */
+const ADDED_IN: Record<string, number> = { expenses: 2 };
 
 type Kind =
   | 'text' | 'text?' | 'int' | 'flag' | 'date' | 'date?' | 'json'
@@ -24,6 +27,7 @@ const TABLES: Record<string, Record<string, Kind>> = {
   },
   events: { id: 'text', work_id: 'text', name: 'text', date: 'date', place: 'text', is_done: 'flag' },
   payments: { id: 'text', work_id: 'text', name: 'text', amount: 'int', date: 'date', method: 'text' },
+  expenses: { id: 'text', work_id: 'text', category: 'text', note: 'text', amount: 'int', date: 'date' },
   people: { id: 'text', name: 'text', phone: 'text?', role: 'text?' },
   crew_work: { id: 'text', work_id: 'text', person_id: 'text', role: 'text' },
   crew_events: { crew_work_id: 'text', event_id: 'text', pay: 'int' },
@@ -38,7 +42,7 @@ const TABLES: Record<string, Record<string, Kind>> = {
 };
 
 const LINKS: [table: string, column: string, parent: string][] = [
-  ['events', 'work_id', 'works'], ['payments', 'work_id', 'works'], ['items', 'work_id', 'works'],
+  ['events', 'work_id', 'works'], ['payments', 'work_id', 'works'], ['expenses', 'work_id', 'works'], ['items', 'work_id', 'works'],
   ['crew_work', 'work_id', 'works'], ['crew_work', 'person_id', 'people'],
   ['crew_events', 'crew_work_id', 'crew_work'], ['crew_events', 'event_id', 'events'],
   ['payouts', 'crew_work_id', 'crew_work'], ['quotes', 'work_id', 'works'],
@@ -99,7 +103,8 @@ export function readBackup(text: string): Backup {
   const tables: Record<string, Row[]> = {};
   const ids: Record<string, Set<unknown>> = {};
   for (const [table, columns] of Object.entries(TABLES)) {
-    const rows = data.tables[table];
+    const isNewer = (ADDED_IN[table] ?? 1) > (data.version as number);
+    const rows = data.tables[table] ?? (isNewer ? [] : undefined);
     if (!Array.isArray(rows)) throw broken(`${table} is missing`);
     const seen = new Set<unknown>();
     tables[table] = rows.map((row: unknown) => {

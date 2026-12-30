@@ -6,7 +6,7 @@ import type { Quote, QuoteEvent, QuoteItem } from '@/quote/types';
 import { today } from './dates';
 import { refreshRows } from './db';
 import {
-  sameName, type EventRow, type ItemRow, type PaymentRow, type PersonRow, type WorkRow, type WorkTypeRow,
+  sameName, type EventRow, type ExpenseRow, type ItemRow, type PaymentRow, type PersonRow, type WorkRow, type WorkTypeRow,
 } from './rows';
 
 /**
@@ -148,7 +148,7 @@ export function updateWork(
 export const setWorkFinished = (db: Db, id: string, finished: WorkRow['is_finished'] | boolean) =>
   write(db, () => db.runAsync('UPDATE works SET is_finished = ? WHERE id = ?', finished ? 1 : 0, id));
 
-/** The database removes the events, payments, crew entries, payouts and items with it. */
+/** The database removes the events, payments, expenses, crew entries, payouts and items with it. */
 export const deleteWork = (db: Db, id: string) =>
   write(db, () => db.runAsync('DELETE FROM works WHERE id = ?', id));
 
@@ -190,6 +190,22 @@ export const updatePayment = (db: Db, id: string, payment: PaymentInput) =>
 
 export const deletePayment = (db: Db, id: string) =>
   write(db, () => db.runAsync('DELETE FROM payments WHERE id = ?', id));
+
+// ---------- Other expenses ----------
+
+export type ExpenseInput = Pick<ExpenseRow, 'category' | 'note' | 'amount' | 'date'>;
+
+export const addExpense = (db: Db, workId: string, expense: ExpenseInput) =>
+  write(db, () => db.runAsync(
+    'INSERT INTO expenses (id, work_id, category, note, amount, date) VALUES (?, ?, ?, ?, ?, ?)',
+    newId(), workId, expense.category, expense.note.trim(), expense.amount, expense.date));
+
+export const updateExpense = (db: Db, id: string, expense: ExpenseInput) =>
+  write(db, () => db.runAsync('UPDATE expenses SET category = ?, note = ?, amount = ?, date = ? WHERE id = ?',
+    expense.category, expense.note.trim(), expense.amount, expense.date, id));
+
+export const deleteExpense = (db: Db, id: string) =>
+  write(db, () => db.runAsync('DELETE FROM expenses WHERE id = ?', id));
 
 // ---------- People ----------
 

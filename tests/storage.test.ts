@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { makeBackup, readBackup, restoreBackup } from '../src/data/backup';
 import { CREW_PAY_FOR_WORK } from '../src/data/crewPay';
-import { openStorage } from '../src/data/db';
+import { openStorage, SCHEMA_V1, SCHEMA_V2 } from '../src/data/db';
 import * as repo from '../src/data/repository';
 import * as rows from '../src/data/rows';
 import { openPhone } from './phone.ts';
@@ -124,8 +124,9 @@ test('deleting an event removes its crew pay, deleting a work keeps people and t
   await repo.deleteEvent(db, eve);
   assert.equal((await db.getAllAsync(CREW_PAY_FOR_WORK, workId))[0].agreed, 4000);
 
+  await repo.addExpense(db, workId, { category: 'Food', note: '', amount: 500, date: '2026-12-12' });
   await repo.deleteWork(db, workId);
-  for (const table of ['events', 'payments', 'crew_work', 'crew_events', 'payouts', 'items']) {
+  for (const table of ['events', 'payments', 'expenses', 'crew_work', 'crew_events', 'payouts', 'items']) {
     assert.equal(await count(db, table), 0, table);
   }
   assert.equal(await count(db, 'people'), 1);
@@ -150,6 +151,7 @@ test('backup: everything comes back on a new phone, and a broken file changes no
   const crewId = await repo.addCrew(old, workId, { name: 'Sajan', phone: '', role: 'Video', pay: [{ eventId: eve, pay: 5000 }] });
   await repo.addPayout(old, crewId, 1000, '2026-12-20');
   await repo.addPayment(old, workId, { name: 'Advance', amount: 40000, date: '2026-12-01', method: 'UPI' });
+  await repo.addExpense(old, workId, { category: 'Travel', note: ' Petrol ', amount: 2500, date: '2026-12-12' });
   const text = await makeBackup(old);
 
   const phone = await fresh();
@@ -171,9 +173,33 @@ test('backup: everything comes back on a new phone, and a broken file changes no
   assert.throws(() => readBackup(bad((d) => { d.tables.work_types[0].events = '[{"name":1}]'; })), /work_types, events/);
   assert.throws(() => readBackup(bad((d) => { d.version = 99; })), /newer/);
 
+  assert.throws(() => readBackup(bad((d) => { delete d.tables.expenses; })), /expenses is missing/);
+
+  // A file from the first version of the app has no expenses.
+  const first = await fresh();
+  await restoreBackup(first, readBackup(bad((d) => { d.version = 1; delete d.tables.expenses; })));
+  assert.equal(await count(first, 'expenses'), 0);
+  assert.equal(await count(first, 'payments'), 1);
+
   const before = await makeBackup(phone);
   const twice = readBackup(text);
   twice.tables.people.push(twice.tables.people[0]);
   await assert.rejects(restoreBackup(phone, twice));
   assert.deepEqual(JSON.parse(await makeBackup(phone)).tables, JSON.parse(before).tables);
+});
+
+test('updating the first installed app keeps its data and adds expenses', async () => {
+  const db = openPhone();
+  await db.execAsync(`${SCHEMA_V1} ${SCHEMA_V2} PRAGMA user_version = 2; PRAGMA foreign_keys = ON;`);
+  const { workId } = await wedding(db);
+  await openStorage(db);
+  await openStorage(db);
+  assert.equal((await summary(db, workId)).client, 'Anu & Rahul');
+  await repo.addExpense(db, workId, { category: 'Travel', note: ' Petrol ', amount: 2500, date: '2026-12-12' });
+  const [expense] = await db.getAllAsync(rows.EXPENSES_FOR_WORK, workId);
+  assert.deepEqual([expense.note, expense.amount], ['Petrol', 2500]);
+  await repo.updateExpense(db, expense.id, { ...expense, amount: 3000 });
+  assert.equal((await db.getAllAsync(rows.EXPENSES_FOR_WORK, workId))[0].amount, 3000);
+  await repo.deleteExpense(db, expense.id);
+  assert.equal(await count(db, 'expenses'), 0);
 });

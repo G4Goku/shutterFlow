@@ -11,8 +11,8 @@ import { CREW_PAY_FOR_WORK, type CrewPay } from '@/data/crewPay';
 import { showDate, today } from '@/data/dates';
 import { useLoadedRows } from '@/data/db';
 import { addPayment, deletePayment, updatePayment } from '@/data/repository';
-import { METHODS, PAYMENTS_FOR_WORK, type PaymentRow } from '@/data/rows';
-import { balanceDue, crewAgreed, paidPart, received, rupees, toAmount, yourShare } from '@/data/totals';
+import { EXPENSES_FOR_WORK, METHODS, PAYMENTS_FOR_WORK, type ExpenseRow, type PaymentRow } from '@/data/rows';
+import { balanceDue, crewAgreed, expensesTotal, paidPart, received, rupees, toAmount, yourShare } from '@/data/totals';
 import { useWork } from '@/data/useWork';
 import { colors } from '@/theme/colors';
 
@@ -31,10 +31,12 @@ export default function Payments() {
   const { id, work } = useWork();
   const payments = useLoadedRows<PaymentRow>(PAYMENTS_FOR_WORK, [id]);
   const crew = useLoadedRows<CrewPay>(CREW_PAY_FOR_WORK, [id]);
-  if (!work || !payments || !crew) return <Screen title="Budget and payments" />;
+  const expenses = useLoadedRows<ExpenseRow>(EXPENSES_FOR_WORK, [id]);
+  if (!work || !payments || !crew || !expenses) return <Screen title="Budget and payments" />;
 
   const got = received(payments);
   const agreed = crewAgreed(crew);
+  const spent = expensesTotal(expenses);
 
   const add = () => openForm({
     title: 'Add installment', fields: FIELDS, initial: { date: today(), method: 'UPI' },
@@ -83,9 +85,11 @@ export default function Payments() {
       <Card style={styles.between}>
         <View style={styles.fill}>
           <Txt w={700}>Your share</Txt>
-          <Txt size={14} color="muted">After {rupees(agreed)} crew pay</Txt>
+          <Txt size={14} color="muted">
+            After {rupees(agreed)} crew pay{spent > 0 && ` and ${rupees(spent)} expenses`}
+          </Txt>
         </View>
-        <Txt size={20} w={800}>{rupees(yourShare(work.budget, agreed))}</Txt>
+        <Txt size={20} w={800}>{rupees(yourShare(work.budget, agreed, spent))}</Txt>
       </Card>
     </Screen>
   );

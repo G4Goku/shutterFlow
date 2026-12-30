@@ -130,6 +130,7 @@ The tables are in `src/data/db.ts`. Ids come from `Crypto.randomUUID()` in `expo
 | `works` | Type, client, phone, budget, extra fields, notes, finished or not |
 | `events` | Work, name, date, place, done or not |
 | `payments` | Work, name, amount, date, method (Cash, UPI, Bank) |
+| `expenses` | Work, type (Travel, Food, Stay, Rent, Printing, Other), note, amount, date |
 | `people` | Name, phone, role |
 | `crew_work` | Work, person, role. One entry per person per work |
 | `crew_events` | Which events that person worked, and the pay for each |
@@ -138,11 +139,11 @@ The tables are in `src/data/db.ts`. Ids come from `Crypto.randomUUID()` in `expo
 | `quotes` | Client, type, events, items, note, discount, status, linked work |
 | `settings` | Crew roles, extra fields, last backup date |
 
-- Deleting a work also deletes its events, payments, crew entries, payouts and items. People stay, and its quote stays without the link.
+- Deleting a work also deletes its events, payments, expenses, crew entries, payouts and items. People stay, and its quote stays without the link.
 - Deleting an event also removes its crew pay. If anyone is assigned to it, ask first and show who.
 - Works and quotes keep their own copy of names and prices, so changing a type later never alters old ones.
 - Always pass values as `?` parameters. Never join text into SQL.
-- To change a table later, add a `version < 3` step in `openStorage`. Never edit the earlier versions once real data exists.
+- To change a table later, add a `version < 4` step in `openStorage`. Never edit the earlier versions once real data exists.
 
 Screens read with one hook and update by themselves when data changes:
 
@@ -159,7 +160,8 @@ const works = useRows<WorkRow>('SELECT * FROM works ORDER BY created_at DESC');
 | Crew agreed | pay for every event worked, added up |
 | Crew paid | sum of all payouts |
 | Crew to pay | for each person, agreed minus paid, never below 0, then added up |
-| Your share | budget minus crew agreed |
+| Expenses | sum of the work's other expenses |
+| Your share | budget minus crew agreed minus expenses |
 | Quote total | prices of events and items that are on, minus discount, never below 0 |
 | Next event | earliest event, today or later, that is not done |
 | Home: Clients owe you | balance due added across all works |

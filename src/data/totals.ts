@@ -18,7 +18,9 @@ export const crewPaid = (crew: readonly Crew[]) => add(crew, (c) => c.paid);
 /** Worked out person by person, so paying one too much never hides what another is owed. */
 export const crewToPay = (crew: readonly Crew[]) => add(crew, (c) => Math.max(0, c.agreed - c.paid));
 
-export const yourShare = (budget: number, agreed: number) => budget - agreed;
+export const expensesTotal = (expenses: readonly { amount: number }[]) => add(expenses, (e) => e.amount);
+
+export const yourShare = (budget: number, agreed: number, spent: number) => budget - agreed - spent;
 
 /** The earliest event, today or later, that is not done. */
 export function nextEvent<T extends { date: string; is_done: number }>(events: readonly T[], today: string) {

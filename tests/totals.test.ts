@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { showDate, isIsoDate } from '../src/data/dates';
 import { splitList } from '../src/data/rows';
 import {
-  balanceDue, crewAgreed, crewPaid, crewToPay, nextEvent, paidPart, received, rupees, toAmount, yourShare,
+  balanceDue, crewAgreed, crewPaid, crewToPay, expensesTotal, nextEvent, paidPart, received, rupees, toAmount, yourShare,
 } from '../src/data/totals';
 import { quoteTotal } from '../src/quote/types';
 
@@ -26,7 +26,8 @@ test('crew to pay is worked out for each person', () => {
   assert.equal(crewAgreed(crew), 13000);
   assert.equal(crewPaid(crew), 8000);
   assert.equal(crewToPay(crew), 6000);
-  assert.equal(yourShare(10000, 13000), -3000);
+  assert.equal(yourShare(10000, 13000, 0), -3000);
+  assert.equal(yourShare(120000, 30000, expensesTotal([{ amount: 2500 }, { amount: 800 }])), 86700);
 });
 
 test('next event is the earliest one from today that is not done', () => {
