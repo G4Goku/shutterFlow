@@ -19,6 +19,7 @@ const PATHS = {
   close: 'M7 7l10 10M17 7L7 17',
   check: 'M5 12l5 5 9-10',
   dots: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.2 15.2L20 20',
   calendar: 'M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7',
 };
 

@@ -16,7 +16,7 @@ const TABS: Record<string, { name: string; icon: IconName }> = {
 };
 
 /** Floating pill with the four tabs, and the round + button beside it. */
-export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
+export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabBarProps) {
   const [typing, setTyping] = useState(false);
   useEffect(() => {
     const subs = [
@@ -25,9 +25,12 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
     ];
     return () => subs.forEach((sub) => sub.remove());
   }, []);
-  if (typing) return null;
+  const current = state.routes[state.index];
+  // A tab hides the bar while rows are being selected (see TabList).
+  const hidden = StyleSheet.flatten(descriptors[current.key].options.tabBarStyle)?.display === 'none';
+  if (typing || hidden) return null;
 
-  const onQuotes = state.routes[state.index].name === 'quotes';
+  const onQuotes = current.name === 'quotes';
   return (
     <View style={[styles.row, { bottom: 20 + insets.bottom }]} pointerEvents="box-none">
       <View style={styles.bar} accessibilityRole="tablist">

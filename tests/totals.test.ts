@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { showDate, isIsoDate } from '../src/data/dates';
-import { splitList } from '../src/data/rows';
+import { matches, splitList } from '../src/data/rows';
 import {
   balanceDue, crewAgreed, crewPaid, crewToPay, expensesTotal, nextEvent, paidPart, received, rupees, toAmount, yourShare,
 } from '../src/data/totals';
@@ -43,6 +43,14 @@ test('quote total counts what is on, minus the discount, never below 0', () => {
   const quote = { events: [row(10000, true), row(5000, false)], items: [row(2000, true)], discount: 1500 };
   assert.equal(quoteTotal(quote), 10500);
   assert.equal(quoteTotal({ ...quote, discount: 99999 }), 0);
+});
+
+test('search needs every word, in any order and any case', () => {
+  const text = 'Anu & Rahul 98470 Wedding Fort Kochi';
+  assert.ok(matches(text, ''));
+  assert.ok(matches(text, '  kochi ANU '));
+  assert.ok(matches(text, '9847'));
+  assert.ok(!matches(text, 'anu baptism'));
 });
 
 test('money, dates and lists are shown and read the right way', () => {

@@ -5,11 +5,12 @@ import { Card } from '@/components/Card';
 import { attempt, confirm, openForm, type FormField } from '@/components/FormSheet';
 import { DotsButton, PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
+import { countOf, SelectMark, someOf, useSelection, type SelectAction } from '@/components/Selection';
 import { CheckMark } from '@/components/Toggle';
 import { Txt } from '@/components/Txt';
 import { showDate } from '@/data/dates';
 import { useLoadedRows } from '@/data/db';
-import { addItem, deleteItem, setItemDelivered, updateItem } from '@/data/repository';
+import { addItem, deleteItem, deleteRows, setItemsDelivered, updateItem } from '@/data/repository';
 import { ITEMS_FOR_WORK, type ItemRow } from '@/data/rows';
 import { useWork } from '@/data/useWork';
 import { colors } from '@/theme/colors';
@@ -28,6 +29,7 @@ export default function Items() {
   const db = useSQLiteContext();
   const { id, work } = useWork();
   const items = useLoadedRows<ItemRow>(ITEMS_FOR_WORK, [id]);
+  const selection = useSelection((items ?? []).map((item) => item.id));
   if (!work || !items) return <Screen title="Items to deliver" />;
 
   const add = () => openForm({
@@ -43,9 +45,26 @@ export default function Items() {
     onDelete: () => void remove(item),
   });
 
+  const picked = items.filter((item) => selection.has(item.id));
+  const mark = (delivered: boolean) => {
+    attempt(setItemsDelivered(db, selection.selected, delivered));
+    selection.clear();
+  };
+  const removePicked = async () => {
+    const yes = await confirm({
+      title: `Delete ${countOf(picked.length, 'item')}?`, message: `${someOf(picked.map((item) => item.name))}.`, yes: 'Delete',
+    });
+    if (yes) attempt(deleteRows(db, 'items', picked.map((item) => item.id)));
+  };
+  const actions: SelectAction[] = [
+    ...(picked.some((item) => !item.delivered_on) ? [{ label: 'Delivered', onPress: () => mark(true) }] : []),
+    ...(picked.some((item) => item.delivered_on) ? [{ label: 'Not delivered', onPress: () => mark(false) }] : []),
+    { label: 'Delete', danger: true, onPress: () => void removePicked() },
+  ];
+
   return (
     <Screen
-      title="Items to deliver"
+      title="Items to deliver" selection={selection} actions={actions}
       sub={`${work.client}, ${items.filter((item) => item.delivered_on).length} of ${items.length} delivered`}
       footer={<PillButton icon="plus" label="Add item" onPress={add} />}
     >
@@ -55,20 +74,24 @@ export default function Items() {
             <Pressable
               accessibilityRole="checkbox" accessibilityState={{ checked: !!item.delivered_on }}
               accessibilityLabel={`${item.name}, ${note(item)}`}
-              onPress={() => attempt(setItemDelivered(db, item.id, !item.delivered_on))} style={styles.main}
+              style={styles.main}
+              {...selection.bind(item.id, () => attempt(setItemsDelivered(db, [item.id], !item.delivered_on)))}
             >
+              <SelectMark selection={selection} id={item.id} />
               <View style={styles.fill}>
                 <Txt w={700}>{item.name}</Txt>
                 <Txt size={14} color="muted">{note(item)}</Txt>
               </View>
-              <CheckMark square on={!!item.delivered_on} />
+              {(!selection.active || !!item.delivered_on) && <CheckMark square on={!!item.delivered_on} />}
             </Pressable>
-            <DotsButton label={`Edit ${item.name}`} onPress={() => edit(item)} />
+            {!selection.active && <DotsButton label={`Edit ${item.name}`} onPress={() => edit(item)} />}
           </View>
         ))}
         {items.length === 0 && <Txt color="muted" style={styles.none}>No items yet.</Txt>}
       </Card>
-      <Txt size={14} color="muted">Tap an item once it is handed over.</Txt>
+      <Txt size={14} color="muted" line={20}>
+        Tap an item once it is handed over. Press and hold to select more than one.
+      </Txt>
     </Screen>
   );
 }

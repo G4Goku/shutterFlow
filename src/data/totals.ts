@@ -29,6 +29,15 @@ export function nextEvent<T extends { date: string; is_done: number }>(events: r
     .reduce<T | undefined>((first, event) => (!first || event.date < first.date ? event : first), undefined);
 }
 
+/** What to say when another work already has an event that day. "events" are the ones not done yet. */
+export function bookedOn(
+  events: readonly { work_id: string; name: string; client: string; date: string }[], date: string, exceptWorkId = '',
+) {
+  const [first, ...more] = events.filter((event) => event.date === date && event.work_id !== exceptWorkId);
+  if (!first) return undefined;
+  return `You already have ${first.name}, ${first.client} on this day${more.length > 0 ? `, and ${more.length} more` : ''}.`;
+}
+
 /** 120000 -> ₹1,20,000 */
 export const rupees = (amount: number) => (amount < 0 ? '-₹' : '₹') + formatIndian(Math.abs(amount));
 

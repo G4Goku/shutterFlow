@@ -8,7 +8,7 @@ import { LinkButton, PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
 import { useLoadedRows } from '@/data/db';
-import { setQuoteSent } from '@/data/repository';
+import { setQuotesSent } from '@/data/repository';
 import { QUOTE, toQuote, type QuoteRow } from '@/data/rows';
 import { rupees } from '@/data/totals';
 import { missingLetters } from '@/quote/fontWidths';
@@ -53,7 +53,7 @@ export default function Preview() {
     await shareQuote(quote);
     if (quote.status !== 'draft') return;
     const yes = await confirm({ title: 'Mark as sent?', message: 'The quote list will show it as sent.', yes: 'Mark as sent', no: 'Not yet', danger: false });
-    if (yes) await setQuoteSent(db, id, true);
+    if (yes) await setQuotesSent(db, [id], true);
   });
 
   return (

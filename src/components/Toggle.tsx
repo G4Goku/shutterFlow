@@ -18,9 +18,13 @@ export function Toggle({ on, label, onPress }: { on: boolean; label: string; onP
 }
 
 /** The tick on a row. The row itself is the button. */
-export function CheckMark({ on, square }: { on: boolean; square?: boolean }) {
+export function CheckMark({ on, square, color = 'ok' }: { on: boolean; square?: boolean; color?: 'ok' | 'primary' }) {
   return (
-    <View style={[styles.check, square && styles.square, on && styles.checkOn]}>
+    <View
+      style={[
+        styles.check, square && styles.square, on && { backgroundColor: colors[color], borderColor: colors[color] },
+      ]}
+    >
       {on && <Icon name="check" size={15} stroke={3} color="card" />}
     </View>
   );
@@ -37,5 +41,4 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   square: { borderRadius: 8 },
-  checkOn: { backgroundColor: colors.ok, borderColor: colors.ok },
 });

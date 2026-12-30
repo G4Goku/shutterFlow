@@ -12,11 +12,13 @@ import { LinkButton, PillButton } from '@/components/PillButton';
 import { ErrorLine, Screen, Section } from '@/components/Screen';
 import { Toggle } from '@/components/Toggle';
 import { Txt } from '@/components/Txt';
-import { useLoadedRows } from '@/data/db';
+import { useLoadedRows, useRows } from '@/data/db';
 import { addWork, addWorkType, newId } from '@/data/repository';
 import {
-  QUOTE, sameName, splitList, toQuote, toWorkType, WORK_TYPES, type QuoteRow, type WorkType, type WorkTypeRow,
+  OPEN_EVENTS, QUOTE, sameName, splitList, toQuote, toWorkType, WORK_TYPES, type OpenEvent, type QuoteRow, type WorkType,
+  type WorkTypeRow,
 } from '@/data/rows';
+import { bookedOn } from '@/data/totals';
 import { useSettings } from '@/data/useSettings';
 import { quoteTotal, type Quote } from '@/quote/types';
 import { colors } from '@/theme/colors';
@@ -38,6 +40,7 @@ export default function NewWork() {
 function Form({ types, quote }: { types: WorkType[]; quote?: Quote }) {
   const db = useSQLiteContext();
   const { extraFields } = useSettings();
+  const booked = useRows<OpenEvent>(OPEN_EVENTS);
   const [step, setStep] = useState(quote ? 2 : 1);
   const [typeId, setTypeId] = useState(quote?.typeId ?? types[0]?.id ?? '');
   const [client, setClient] = useState(quote?.client ?? '');
@@ -224,6 +227,7 @@ function Form({ types, quote }: { types: WorkType[]; quote?: Quote }) {
               </View>
             </View>
           )}
+          {event.isOn && <ErrorLine text={bookedOn(booked, event.date) ?? ''} />}
         </Card>
       ))}
       <View style={styles.between}>

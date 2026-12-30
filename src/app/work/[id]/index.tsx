@@ -8,27 +8,22 @@ import { Icon } from '@/components/Icon';
 import { PaidRing } from '@/components/PaidRing';
 import { DotsButton, LinkButton, RoundButton } from '@/components/PillButton';
 import { Screen, Section } from '@/components/Screen';
+import { countOf, SelectMark, someOf, useSelection, type SelectAction } from '@/components/Selection';
 import { CheckMark } from '@/components/Toggle';
 import { Txt } from '@/components/Txt';
 import { CREW_PAY_FOR_WORK, type CrewPay } from '@/data/crewPay';
 import { dayOf, monthOf, showDate } from '@/data/dates';
 import { useLoadedRows, useRows } from '@/data/db';
 import {
-  addEvent, deleteEvent, deleteWork, peopleOnEvent, setEventDone, setWorkFinished, updateEvent,
+  addEvent, deleteEvent, deleteRows, deleteWork, peopleOnEvent, setEventsDone, setWorksFinished, updateEvent,
 } from '@/data/repository';
 import {
-  EVENTS_FOR_WORK, EXPENSES_FOR_WORK, ITEMS_FOR_WORK, PAYMENTS_FOR_WORK, type EventRow, type ExpenseRow, type ItemRow,
-  type PaymentRow,
+  EVENTS_FOR_WORK, EXPENSES_FOR_WORK, ITEMS_FOR_WORK, OPEN_EVENTS, PAYMENTS_FOR_WORK, type EventRow, type ExpenseRow,
+  type ItemRow, type OpenEvent, type PaymentRow,
 } from '@/data/rows';
-import { balanceDue, crewToPay, expensesTotal, paidPart, received, rupees } from '@/data/totals';
+import { balanceDue, bookedOn, crewToPay, expensesTotal, paidPart, received, rupees } from '@/data/totals';
 import { useWork } from '@/data/useWork';
 import { colors } from '@/theme/colors';
-
-const EVENT_FIELDS: FormField[] = [
-  { key: 'name', label: 'Event name', placeholder: 'Like Haldi' },
-  { key: 'date', label: 'Date', kind: 'date' },
-  { key: 'place', label: 'Place', placeholder: 'Hall, church, city' },
-];
 
 export default function Work() {
   const db = useSQLiteContext();
@@ -38,6 +33,8 @@ export default function Work() {
   const crew = useLoadedRows<CrewPay>(CREW_PAY_FOR_WORK, [id]);
   const items = useRows<ItemRow>(ITEMS_FOR_WORK, [id]);
   const expenses = useRows<ExpenseRow>(EXPENSES_FOR_WORK, [id]);
+  const booked = useRows<OpenEvent>(OPEN_EVENTS);
+  const selection = useSelection(events.map((event) => event.id));
   if (!work || !payments || !crew) return <Screen title="" />;
 
   const got = received(payments);
@@ -46,8 +43,13 @@ export default function Work() {
   const open = (page: 'payments' | 'crew' | 'items' | 'expenses' | 'edit') =>
     router.push({ pathname: `/work/[id]/${page}`, params: { id } });
 
+  const eventFields: FormField[] = [
+    { key: 'name', label: 'Event name', placeholder: 'Like Haldi' },
+    { key: 'date', label: 'Date', kind: 'date', note: (date) => bookedOn(booked, date, id) },
+    { key: 'place', label: 'Place', placeholder: 'Hall, church, city' },
+  ];
   const add = () => openForm({
-    title: 'Add event', fields: EVENT_FIELDS,
+    title: 'Add event', fields: eventFields,
     onSave: ({ name, date, place }) => addEvent(db, id, { name, date, place }),
   });
   const removeEvent = async (event: EventRow) => {
@@ -60,10 +62,31 @@ export default function Work() {
     if (yes) attempt(deleteEvent(db, event.id));
   };
   const editEvent = (event: EventRow) => openForm({
-    title: 'Edit event', fields: EVENT_FIELDS, initial: { name: event.name, date: event.date, place: event.place },
+    title: 'Edit event', fields: eventFields, initial: { name: event.name, date: event.date, place: event.place },
     onSave: ({ name, date, place }) => updateEvent(db, event.id, { name, date, place }),
     onDelete: () => void removeEvent(event), deleteLabel: 'Delete event',
   });
+
+  const picked = events.filter((event) => selection.has(event.id));
+  const mark = (done: boolean) => {
+    attempt(setEventsDone(db, selection.selected, done));
+    selection.clear();
+  };
+  const removePicked = async () => {
+    const people = new Set((await Promise.all(picked.map((event) => peopleOnEvent(db, event.id)))).flat());
+    const yes = await confirm({
+      title: `Delete ${countOf(picked.length, 'event')}?`,
+      message: `${someOf(picked.map((event) => event.name))}.`
+        + (people.size > 0 ? ` ${someOf([...people])} worked there. Their pay for these events is removed too.` : ''),
+      yes: 'Delete',
+    });
+    if (yes) attempt(deleteRows(db, 'events', picked.map((event) => event.id)));
+  };
+  const actions: SelectAction[] = [
+    ...(picked.some((event) => !event.is_done) ? [{ label: 'Mark done', onPress: () => mark(true) }] : []),
+    ...(picked.some((event) => event.is_done) ? [{ label: 'Mark not done', onPress: () => mark(false) }] : []),
+    { label: 'Delete', danger: true, onPress: () => void removePicked() },
+  ];
 
   const remove = async () => {
     const yes = await confirm({
@@ -78,7 +101,7 @@ export default function Work() {
     { label: 'Edit details', onPress: () => open('edit') },
     {
       label: work.is_finished ? 'Open it again' : 'Mark as finished',
-      onPress: () => attempt(setWorkFinished(db, id, !work.is_finished)),
+      onPress: () => attempt(setWorksFinished(db, [id], !work.is_finished)),
     },
     { label: 'Delete work', danger: true, onPress: () => void remove() },
   ]);
@@ -89,6 +112,7 @@ export default function Work() {
     <Screen
       title={work.client} sub={work.is_finished ? `${work.type_name}, finished` : work.type_name}
       right={<RoundButton icon="dots" label="More" onPress={menu} />}
+      selection={selection} actions={actions}
     >
       <Card style={styles.money} onPress={() => open('payments')}>
         <PaidRing size={64} part={paidPart(work.budget, got)} icon={work.icon_key} />
@@ -109,8 +133,10 @@ export default function Work() {
             <Pressable
               accessibilityRole="checkbox" accessibilityState={{ checked: !!event.is_done }}
               accessibilityLabel={`${event.name}, ${showDate(event.date)}, ${event.place}`}
-              onPress={() => attempt(setEventDone(db, event.id, !event.is_done))} style={styles.eventMain}
+              style={styles.eventMain}
+              {...selection.bind(event.id, () => attempt(setEventsDone(db, [event.id], !event.is_done)))}
             >
+              <SelectMark selection={selection} id={event.id} />
               <View style={styles.date}>
                 <Txt size={18} line={22} w={700} color="primary" maxFontSizeMultiplier={1.2}>{dayOf(event.date)}</Txt>
                 <Txt size={12} line={16} w={700} color="primary" maxFontSizeMultiplier={1.2}>{monthOf(event.date)}</Txt>
@@ -119,11 +145,14 @@ export default function Work() {
                 <Txt size={15} w={700}>{event.name}</Txt>
                 <Txt size={14} color="muted">{event.place}</Txt>
               </View>
-              <CheckMark on={!!event.is_done} />
+              {(!selection.active || !!event.is_done) && <CheckMark on={!!event.is_done} />}
             </Pressable>
-            <DotsButton label={`Edit ${event.name}`} onPress={() => editEvent(event)} />
+            {!selection.active && <DotsButton label={`Edit ${event.name}`} onPress={() => editEvent(event)} />}
           </View>
         ))}
+        {events.length > 1 && (
+          <Txt size={13} color="muted" style={styles.hint}>Tap when done. Press and hold to select more than one.</Txt>
+        )}
         {events.length === 0 && <Txt size={14} color="muted" style={styles.none}>No events yet.</Txt>}
       </Card>
 
@@ -205,6 +234,7 @@ const styles = StyleSheet.create({
   eventMain: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   date: { minWidth: 36, alignItems: 'center' },
   none: { paddingBottom: 14 },
+  hint: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
   expenses: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tile: { flex: 1, minHeight: 92, gap: 2 },
   line: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },

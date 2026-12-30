@@ -6,10 +6,11 @@ import { attempt, confirm, openForm, type FormField, type FormValues } from '@/c
 import { HeroPanel } from '@/components/HeroPanel';
 import { PillButton } from '@/components/PillButton';
 import { Screen, Section } from '@/components/Screen';
+import { countOf, SelectMark, useSelection } from '@/components/Selection';
 import { Txt } from '@/components/Txt';
 import { showDate, today } from '@/data/dates';
 import { useLoadedRows } from '@/data/db';
-import { addExpense, deleteExpense, updateExpense } from '@/data/repository';
+import { addExpense, deleteExpense, deleteRows, updateExpense } from '@/data/repository';
 import { EXPENSE_TYPES, EXPENSES_FOR_WORK, type ExpenseRow } from '@/data/rows';
 import { expensesTotal, rupees, toAmount } from '@/data/totals';
 import { useWork } from '@/data/useWork';
@@ -30,6 +31,7 @@ export default function Expenses() {
   const db = useSQLiteContext();
   const { id, work } = useWork();
   const expenses = useLoadedRows<ExpenseRow>(EXPENSES_FOR_WORK, [id]);
+  const selection = useSelection((expenses ?? []).map((expense) => expense.id));
   if (!work || !expenses) return <Screen title="Other expenses" />;
 
   // The total of each type, in the order of the choices, once there is more than one type.
@@ -53,8 +55,19 @@ export default function Expenses() {
     onDelete: () => void remove(expense),
   });
 
+  const removePicked = async () => {
+    const picked = expenses.filter((expense) => selection.has(expense.id));
+    const yes = await confirm({
+      title: `Delete ${countOf(picked.length, 'expense')}?`, message: `${rupees(expensesTotal(picked))} in all.`, yes: 'Delete',
+    });
+    if (yes) attempt(deleteRows(db, 'expenses', picked.map((expense) => expense.id)));
+  };
+
   return (
-    <Screen title="Other expenses" sub={work.client} footer={<PillButton icon="plus" label="Add expense" onPress={add} />}>
+    <Screen
+      title="Other expenses" sub={work.client} footer={<PillButton icon="plus" label="Add expense" onPress={add} />}
+      selection={selection} actions={[{ label: 'Delete', danger: true, onPress: () => void removePicked() }]}
+    >
       <HeroPanel label="Total spent" amount={rupees(expensesTotal(expenses))}>
         {types.length > 1 && (
           <View style={styles.types}>
@@ -71,9 +84,10 @@ export default function Expenses() {
       <Card style={styles.list}>
         {expenses.map((expense, index) => (
           <Pressable
-            key={expense.id} accessibilityRole="button" accessibilityHint="Edit or delete" onPress={() => edit(expense)}
-            style={[styles.row, index > 0 && styles.line]}
+            key={expense.id} accessibilityRole="button" accessibilityHint="Edit or delete"
+            style={[styles.row, index > 0 && styles.line]} {...selection.bind(expense.id, () => edit(expense))}
           >
+            <SelectMark selection={selection} id={expense.id} />
             <View style={styles.fill}>
               <Txt w={700}>{expense.note || expense.category}</Txt>
               <Txt size={14} color="muted">
@@ -86,7 +100,7 @@ export default function Expenses() {
         {expenses.length === 0 && <Txt color="muted" style={styles.none}>No expenses yet.</Txt>}
       </Card>
       <Txt size={14} color="muted" line={20}>
-        {expenses.length > 0 && 'Tap an expense to edit or delete it. '}Expenses come off your share. They do not change what the client owes.
+        {expenses.length > 0 && 'Tap an expense to edit or delete it. Press and hold to select more than one. '}Expenses come off your share. They do not change what the client owes.
       </Txt>
     </Screen>
   );

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
 
 import { RoundButton } from './PillButton';
+import { SelectActions, SelectHeader, type SelectAction, type Selection } from './Selection';
 import { Txt } from './Txt';
 
 /** Room the floating bar needs below the last row. */
@@ -15,6 +16,8 @@ type Props = {
   title: string; sub?: string; right?: ReactNode; footer?: ReactNode; children?: ReactNode;
   /** A tab has a bigger title, no back button, and room for the bottom bar. */
   tab?: boolean;
+  /** For a list with rows to select. While selecting, the actions take the place of the footer. */
+  selection?: Selection; actions?: SelectAction[];
 };
 
 export function TabTitle({ title, right }: { title: string; right?: ReactNode }) {
@@ -26,8 +29,9 @@ export function TabTitle({ title, right }: { title: string; right?: ReactNode })
   );
 }
 
-export function Screen({ title, sub, right, footer, children, tab }: Props) {
+export function Screen({ title, sub, right, footer, children, tab, selection, actions = [] }: Props) {
   const insets = useSafeAreaInsets();
+  const selecting = !!selection?.active;
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.fill}>
       <ScrollView
@@ -49,7 +53,11 @@ export function Screen({ title, sub, right, footer, children, tab }: Props) {
         )}
         {children}
       </ScrollView>
-      {footer && <View style={[styles.footer, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>{footer}</View>}
+      {footer && !selecting && (
+        <View style={[styles.footer, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>{footer}</View>
+      )}
+      {selecting && <SelectHeader selection={selection} />}
+      {selecting && <SelectActions actions={actions} />}
     </KeyboardAvoidingView>
   );
 }
@@ -63,7 +71,7 @@ export function Section({ title, right }: { title: string; right?: ReactNode }) 
   );
 }
 
-/** What is wrong with the form. Read out by TalkBack when it appears. */
+/** What is wrong with the form, or worth knowing. Read out by TalkBack when it appears. */
 export function ErrorLine({ text }: { text: string }) {
   if (!text) return null;
   return <Txt accessibilityLiveRegion="polite" size={14} w={600} color="due">{text}</Txt>;

@@ -20,7 +20,8 @@ This plan replaces the Flutter plan.
 | Crew pay | Separate pay for each event. A person's total is the sum of the events they worked |
 | Quote PDF | Made on the phone from your real template. Download and share |
 | Backup | Included, Phase 9 |
-| Reminders, payment summary PDF | Later, not in this plan |
+| Date already booked | A message under the date. It can still be saved |
+| Phone notifications, payment summary PDF | Later, not in this plan |
 
 Example: a photographer who works Save the date (₹4,000) and Wedding eve (₹5,000) is owed ₹9,000. You can pay it in one go or in parts.
 
@@ -67,10 +68,12 @@ src/
     index.tsx *              test screen, replaced in Phase 5
     (tabs)/                  index, quotes, types, settings
     work/new.tsx             two-step form
-    work/[id]/               index, payments, crew, crew-edit, items
+    work/[id]/               index, edit, payments, crew, crew-edit, items, expenses
+    owed/                    clients, crew (who owes what)
     quote/[id]/              index (edit), preview
   components/                TabBar, Card, PaidRing, HeroPanel, PillButton,
-                             ChoicePill, RemovableChip, FormSheet
+                             ChoicePill, RemovableChip, FormSheet, SearchField,
+                             Selection, TabList, settle
   data/
     db.ts *                  tables, first run, useRows hook
     seed.ts *                starting work types and quote items
@@ -117,6 +120,7 @@ src/
 - **Bottom bar:** floating pill, 20 from the edges, 64 high. Four tabs: Works, Quotes, Types, Settings. The selected tab turns `primary` and shows icon plus name. The other tabs show only the icon and need an `accessibilityLabel`. A round 64 px `+` button sits to its right and starts a new work, or a new quote when the Quotes tab is open.
 - **Paid ring:** circle around the work type icon. The filled part is `received / budget`, capped at 1.
 - **Form sheet:** one reusable bottom sheet with a title, up to three fields, an error line and Save. Every "Add" button uses it.
+- **Selecting rows:** press and hold a row, then tap others. "3 selected" covers the title, and the actions take the place of the footer or bottom bar. The back button stops selecting. Search and filters are dimmed and locked meanwhile, so only rows in the list can be selected.
 
 In code, use the colours from `src/theme/colors.ts` and the font names `Manrope_500Medium`, `Manrope_600SemiBold`, `Manrope_700Bold` and `Manrope_800ExtraBold`. Set the font name on each text style instead of `fontWeight`.
 
@@ -166,6 +170,8 @@ const works = useRows<WorkRow>('SELECT * FROM works ORDER BY created_at DESC');
 | Next event | earliest event, today or later, that is not done |
 | Home: Clients owe you | balance due added across all works |
 | Home: You owe crew | crew to pay added across all works |
+| Settle | one normal payment of exactly what is left, read at the moment of saving. Nothing is added when nothing is left |
+| Date already booked | another work, not finished, has an event that day that is not done |
 
 Use `formatIndian()` from `src/quote/types.ts` and put ₹ in front: ₹1,20,000. Show dates as `9 Jan`, plus the year when it is not the current year.
 
@@ -274,6 +280,15 @@ The PDF, download and share code is already in the starter. This phase builds th
 - [ ] Build the app (section 7)
 
 **Done when:** the installed app works on a real phone in airplane mode.
+
+### Phase 11: Updates after using the app
+- [x] Say so when a picked event date already has an event of another work, and still allow it
+- [x] Search works (client, phone, type, event, place) and quotes (client, phone, type, event, status)
+- [x] Tap "Clients owe you" or "You owe crew" on Home for the breakdown, with Record payment, Settle and Settle everything
+- [x] Settle all in People worked, Settle balance in Budget and payments
+- [x] Select many: works, quotes, events, items, people, installments and expenses
+
+**Done when:** after Settle everything on both breakdown screens, Home shows ₹0 for both, and each settled payment can be edited or deleted.
 
 ## 7. Build an installable app
 

@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { makeBackup, readBackup, restoreBackup } from '../src/data/backup';
-import { CREW_PAY_FOR_WORK } from '../src/data/crewPay';
+import { ALL_CREW_EVENTS, CREW_OWED, CREW_PAY_FOR_WORK, leftToPay } from '../src/data/crewPay';
 import { openStorage, SCHEMA_V1, SCHEMA_V2 } from '../src/data/db';
 import * as repo from '../src/data/repository';
 import * as rows from '../src/data/rows';
+import { balanceDue, bookedOn } from '../src/data/totals';
 import { openPhone } from './phone.ts';
 
 async function fresh() {
@@ -202,4 +203,141 @@ test('updating the first installed app keeps its data and adds expenses', async 
   assert.equal((await db.getAllAsync(rows.EXPENSES_FOR_WORK, workId))[0].amount, 3000);
   await repo.deleteExpense(db, expense.id);
   assert.equal(await count(db, 'expenses'), 0);
+});
+
+/** Two works with money due on both sides. Sajan is in both, Riya is paid too much in the second. */
+async function twoWorks(db: any) {
+  const first = await wedding(db);
+  const second = await wedding(db);
+  await repo.updateWork(db, second.workId, { client: 'Neha', phone: '98470', budget: 50000, notes: '', extraValues: {} });
+  await repo.addPayment(db, first.workId, { name: 'Advance', amount: 40000, date: '2026-12-01', method: 'UPI' });
+  const add = (work: typeof first, name: string, pay: number) =>
+    repo.addCrew(db, work.workId, { name, phone: '', role: 'Video', pay: [{ eventId: work.eve, pay }] });
+  const sajan = await add(first, 'Sajan', 9000);
+  const sajanToo = await add(second, 'Sajan', 4000);
+  const riya = await add(second, 'Riya', 5000);
+  await repo.addPayout(db, sajan, 3000, '2026-12-20');
+  await repo.addPayout(db, riya, 5000, '2026-12-20');
+  await db.runAsync('UPDATE crew_events SET pay = 4000 WHERE crew_work_id = ?', riya);
+  return { first, second, sajan, sajanToo, riya };
+}
+
+const homeTotals = async (db: any) => {
+  const works = await db.getAllAsync(rows.WORK_SUMMARIES);
+  return {
+    clients: works.reduce((sum: number, work: any) => sum + balanceDue(work.budget, work.received), 0),
+    crew: works.reduce((sum: number, work: any) => sum + work.crew_to_pay, 0),
+  };
+};
+
+test('the crew breakdown adds up to the amount on Home, and shows only who is owed', async () => {
+  const db = await fresh();
+  const { sajan, sajanToo } = await twoWorks(db);
+  const owed = await db.getAllAsync(CREW_OWED);
+  assert.deepEqual(owed.map((row: any) => [row.id, row.name, row.client, leftToPay(row)]),
+    [[sajan, 'Sajan', 'Anu & Rahul', 6000], [sajanToo, 'Sajan', 'Neha', 4000]]);
+  assert.deepEqual(await homeTotals(db), { clients: 130000, crew: 10000 });
+  const lines = (await db.getAllAsync(ALL_CREW_EVENTS)).filter((line: any) => line.crew_work_id === sajan);
+  assert.deepEqual(lines.map((line: any) => [line.name, line.pay]), [['Wedding eve', 9000]]);
+});
+
+test('settling pays what is left, once, and nobody who is owed nothing', async () => {
+  const db = await fresh();
+  const { first, second, sajan, sajanToo, riya } = await twoWorks(db);
+
+  await repo.settleCrew(db, [sajan], '2026-12-30');
+  assert.deepEqual(await homeTotals(db), { clients: 130000, crew: 4000 });
+  // Two quick taps.
+  await Promise.all([1, 2].map(() => repo.settleCrew(db, [sajan, sajanToo, riya, 'gone'], '2026-12-30')));
+  assert.equal(await count(db, 'payouts'), 4);
+  assert.deepEqual((await db.getAllAsync(CREW_OWED)), []);
+
+  await repo.settleWorks(db, [second.workId], '2026-12-30', 'Cash');
+  assert.deepEqual(await homeTotals(db), { clients: 80000, crew: 0 });
+  await Promise.all([1, 2].map(() => repo.settleWorks(db, [first.workId, second.workId, 'gone'], '2026-12-30', 'Bank')));
+  assert.deepEqual(await homeTotals(db), { clients: 0, crew: 0 });
+  const paid = await db.getAllAsync(rows.PAYMENTS_FOR_WORK, first.workId);
+  assert.deepEqual(paid.map((p: any) => [p.name, p.amount, p.date, p.method]),
+    [['Advance', 40000, '2026-12-01', 'UPI'], ['Balance', 80000, '2026-12-30', 'Bank']]);
+});
+
+test('selected rows change together: all of them, or none', async () => {
+  const db = await fresh();
+  const { first, second, sajan, sajanToo } = await twoWorks(db);
+  const both = [first.workId, second.workId];
+  const eventIds = [first.eve, first.saveTheDate];
+
+  await repo.setWorksFinished(db, both, true);
+  assert.equal((await db.getAllAsync('SELECT id FROM works WHERE is_finished = 1')).length, 2);
+  await repo.setWorksFinished(db, [first.workId], false);
+  assert.equal((await summary(db, first.workId)).is_finished, 0);
+  await repo.setEventsDone(db, eventIds, true);
+  assert.equal((await summary(db, first.workId)).events_done, 2);
+  await repo.setEventsDone(db, eventIds, false);
+
+  const items = await db.getAllAsync(rows.ITEMS_FOR_WORK, first.workId);
+  await db.runAsync(`UPDATE items SET delivered_on = '2026-11-01' WHERE id = ?`, items[0].id);
+  await repo.setItemsDelivered(db, items.map((item: any) => item.id), true);
+  const delivered = await db.getAllAsync(rows.ITEMS_FOR_WORK, first.workId);
+  assert.equal(delivered[0].delivered_on, '2026-11-01', 'the first date stays');
+  assert.ok(delivered[1].delivered_on);
+  await repo.setItemsDelivered(db, items.map((item: any) => item.id), false);
+  assert.equal((await db.getAllAsync('SELECT id FROM items WHERE delivered_on IS NOT NULL')).length, 0);
+
+  // The second delete fails, so the first one is undone.
+  await db.execAsync(`CREATE TRIGGER stop BEFORE DELETE ON works WHEN OLD.id = '${second.workId}' BEGIN SELECT RAISE(ABORT, 'no'); END;`);
+  await assert.rejects(repo.deleteRows(db, 'works', both));
+  assert.equal(await count(db, 'works'), 2);
+  assert.equal(await count(db, 'crew_work'), 3);
+  await db.execAsync('DROP TRIGGER stop');
+
+  await repo.deleteRows(db, 'crew_work', [sajan, sajanToo]);
+  assert.equal(await count(db, 'payouts'), 1);
+  await repo.deleteRows(db, 'works', both);
+  for (const table of ['works', 'events', 'payments', 'crew_work', 'crew_events', 'payouts', 'items']) {
+    assert.equal(await count(db, table), 0, table);
+  }
+  assert.equal(await count(db, 'people'), 2);
+});
+
+test('marking many quotes leaves accepted ones alone', async () => {
+  const db = await fresh();
+  const type = rows.toWorkType((await db.getAllAsync(rows.WORK_TYPES))[0]);
+  for (const id of ['a', 'b', 'c']) {
+    await repo.saveQuote(db, {
+      id, ...rows.quoteFromType(type), client: id, phone: null, discount: 0, status: 'draft',
+      createdAt: '2026-12-29T00:00:00.000Z', workId: null,
+    });
+  }
+  await db.runAsync(`UPDATE quotes SET status = 'accepted' WHERE id = 'b'`);
+  const statuses = async () => (await db.getAllAsync('SELECT status FROM quotes ORDER BY id')).map((row: any) => row.status);
+  await repo.setQuotesSent(db, ['a', 'b', 'c'], true);
+  assert.deepEqual(await statuses(), ['sent', 'accepted', 'sent']);
+  await repo.setQuotesSent(db, ['a', 'b'], false);
+  assert.deepEqual(await statuses(), ['draft', 'accepted', 'sent']);
+  await repo.deleteRows(db, 'quotes', ['a', 'b']);
+  assert.deepEqual(await statuses(), ['sent']);
+});
+
+test('a day is booked only by an open event of another work', async () => {
+  const db = await fresh();
+  const first = await wedding(db);
+  const second = await wedding(db);
+  const say = async (date: string, except?: string) => bookedOn(await db.getAllAsync(rows.OPEN_EVENTS), date, except);
+  assert.equal(await say('2027-01-10'), undefined);
+  assert.equal(await say(''), undefined);
+  assert.equal(await say('2027-01-09'), 'You already have Wedding eve, Anu & Rahul on this day, and 1 more.');
+  assert.equal(await say('2027-01-09', first.workId), 'You already have Wedding eve, Anu & Rahul on this day.');
+  await repo.setEventsDone(db, [second.eve], true);
+  assert.equal(await say('2027-01-09', first.workId), undefined);
+  await repo.setWorksFinished(db, [first.workId], true);
+  assert.equal(await say('2027-01-09'), undefined);
+});
+
+test('works carry the names and places of their events for the search', async () => {
+  const db = await fresh();
+  const { workId } = await wedding(db);
+  const { event_text: text } = await summary(db, workId);
+  assert.ok(rows.matches(text, 'aluva') && rows.matches(text, 'fort save'));
+  assert.ok(!rows.matches(text, 'munnar'));
 });

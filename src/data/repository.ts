@@ -6,7 +6,7 @@ import type { Quote, QuoteEvent, QuoteItem } from '@/quote/types';
 import { today } from './dates';
 import { refreshRows } from './db';
 import {
-  sameName, type EventRow, type ExpenseRow, type ItemRow, type PaymentRow, type PersonRow, type WorkRow, type WorkTypeRow,
+  sameName, type EventRow, type ExpenseRow, type ItemRow, type PaymentRow, type PersonRow, type WorkTypeRow,
 } from './rows';
 
 /**
@@ -32,6 +32,17 @@ export function write<T>(db: Db, job: () => Promise<T>): Promise<T> {
 }
 
 export const newId = () => Crypto.randomUUID();
+/** Runs the same change for every id: all of them, or none. The id is the last value in the SQL. */
+const forEach = (db: Db, ids: string[], sql: string, ...values: (string | number | null)[]) =>
+  write(db, async () => {
+    for (const id of ids) await db.runAsync(sql, ...values, id);
+  });
+
+/** Deletes the selected rows of a list. What belongs to them goes too, as when deleting one. */
+export const deleteRows = (
+  db: Db, table: 'works' | 'quotes' | 'events' | 'payments' | 'expenses' | 'items' | 'crew_work', ids: string[],
+) => forEach(db, ids, `DELETE FROM ${table} WHERE id = ?`);
+
 const clean = (text: string | null | undefined) => text?.trim() || null;
 
 // ---------- Work types ----------
@@ -145,8 +156,8 @@ export function updateWork(
       work.client.trim(), clean(work.phone), work.budget, work.notes.trim(), JSON.stringify(work.extraValues), id));
 }
 
-export const setWorkFinished = (db: Db, id: string, finished: WorkRow['is_finished'] | boolean) =>
-  write(db, () => db.runAsync('UPDATE works SET is_finished = ? WHERE id = ?', finished ? 1 : 0, id));
+export const setWorksFinished = (db: Db, ids: string[], finished: boolean) =>
+  forEach(db, ids, 'UPDATE works SET is_finished = ? WHERE id = ?', finished ? 1 : 0);
 
 /** The database removes the events, payments, expenses, crew entries, payouts and items with it. */
 export const deleteWork = (db: Db, id: string) =>
@@ -164,8 +175,8 @@ export const updateEvent = (db: Db, id: string, event: EventInput) =>
   write(db, () => db.runAsync('UPDATE events SET name = ?, date = ?, place = ? WHERE id = ?',
     event.name.trim(), event.date, event.place.trim(), id));
 
-export const setEventDone = (db: Db, id: string, done: boolean) =>
-  write(db, () => db.runAsync('UPDATE events SET is_done = ? WHERE id = ?', done ? 1 : 0, id));
+export const setEventsDone = (db: Db, ids: string[], done: boolean) =>
+  forEach(db, ids, 'UPDATE events SET is_done = ? WHERE id = ?', done ? 1 : 0);
 
 export const peopleOnEvent = async (db: Db, eventId: string) =>
   (await db.getAllAsync<{ name: string }>(
@@ -187,6 +198,20 @@ export const addPayment = (db: Db, workId: string, payment: PaymentInput) =>
 export const updatePayment = (db: Db, id: string, payment: PaymentInput) =>
   write(db, () => db.runAsync('UPDATE payments SET name = ?, amount = ?, date = ?, method = ? WHERE id = ?',
     payment.name.trim(), payment.amount, payment.date, payment.method, id));
+
+/** Records what each client still owes as one payment. What is due is read here, so a second tap adds nothing. */
+export const settleWorks = (db: Db, workIds: string[], date: string, method: string) =>
+  write(db, async () => {
+    for (const id of workIds) {
+      const row = await db.getFirstAsync<{ due: number }>(
+        `SELECT budget - (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE work_id = works.id) AS due
+         FROM works WHERE id = ?`, id);
+      if (!row || row.due <= 0) continue;
+      await db.runAsync(
+        `INSERT INTO payments (id, work_id, name, amount, date, method) VALUES (?, ?, 'Balance', ?, ?, ?)`,
+        newId(), id, row.due, date, method);
+    }
+  });
 
 export const deletePayment = (db: Db, id: string) =>
   write(db, () => db.runAsync('DELETE FROM payments WHERE id = ?', id));
@@ -281,13 +306,17 @@ export function updateCrew(db: Db, crewId: string, crew: Pick<CrewInput, 'role' 
 export const deleteCrew = (db: Db, crewId: string) =>
   write(db, () => db.runAsync('DELETE FROM crew_work WHERE id = ?', crewId));
 
-async function checkPayout(db: Db, crewId: string, amount: number, exceptId = '') {
+async function leftFor(db: Db, crewId: string, exceptId = '') {
   const row = await db.getFirstAsync<{ left: number }>(
     `SELECT (SELECT COALESCE(SUM(pay), 0) FROM crew_events WHERE crew_work_id = ?) -
             (SELECT COALESCE(SUM(amount), 0) FROM payouts WHERE crew_work_id = ? AND id <> ?) AS left`,
     crewId, crewId, exceptId);
+  return row?.left ?? 0;
+}
+
+async function checkPayout(db: Db, crewId: string, amount: number, exceptId = '') {
   if (amount <= 0) throw new Error('Type an amount above 0.');
-  if (amount > (row?.left ?? 0)) throw new Error('This is more than what is left to pay.');
+  if (amount > await leftFor(db, crewId, exceptId)) throw new Error('This is more than what is left to pay.');
 }
 
 export const addPayout = (db: Db, crewId: string, amount: number, date: string) =>
@@ -295,6 +324,16 @@ export const addPayout = (db: Db, crewId: string, amount: number, date: string) 
     await checkPayout(db, crewId, amount);
     await db.runAsync('INSERT INTO payouts (id, crew_work_id, amount, date) VALUES (?, ?, ?, ?)',
       newId(), crewId, amount, date);
+  });
+
+/** Pays each person all that is left. That is read here, so a second tap adds nothing. */
+export const settleCrew = (db: Db, crewIds: string[], date: string) =>
+  write(db, async () => {
+    for (const id of crewIds) {
+      const left = await leftFor(db, id);
+      if (left <= 0) continue;
+      await db.runAsync('INSERT INTO payouts (id, crew_work_id, amount, date) VALUES (?, ?, ?, ?)', newId(), id, left, date);
+    }
   });
 
 export const updatePayout = (db: Db, id: string, crewId: string, amount: number, date: string) =>
@@ -318,8 +357,11 @@ export const updateItem = (db: Db, id: string, item: ItemInput) =>
   write(db, () => db.runAsync('UPDATE items SET name = ?, promised_on = ? WHERE id = ?',
     item.name.trim(), item.promised_on, id));
 
-export const setItemDelivered = (db: Db, id: string, delivered: boolean) =>
-  write(db, () => db.runAsync('UPDATE items SET delivered_on = ? WHERE id = ?', delivered ? today() : null, id));
+/** Items already delivered keep the date they have. */
+export const setItemsDelivered = (db: Db, ids: string[], delivered: boolean) =>
+  delivered
+    ? forEach(db, ids, 'UPDATE items SET delivered_on = COALESCE(delivered_on, ?) WHERE id = ?', today())
+    : forEach(db, ids, 'UPDATE items SET delivered_on = NULL WHERE id = ?');
 
 export const deleteItem = (db: Db, id: string) =>
   write(db, () => db.runAsync('DELETE FROM items WHERE id = ?', id));
@@ -352,9 +394,9 @@ export function copyQuote(db: Db, id: string) {
   });
 }
 
-export const setQuoteSent = (db: Db, id: string, sent: boolean) =>
-  write(db, () => db.runAsync(`UPDATE quotes SET status = ? WHERE id = ? AND status <> 'accepted'`,
-    sent ? 'sent' : 'draft', id));
+/** An accepted quote stays accepted. */
+export const setQuotesSent = (db: Db, ids: string[], sent: boolean) =>
+  forEach(db, ids, `UPDATE quotes SET status = ? WHERE status <> 'accepted' AND id = ?`, sent ? 'sent' : 'draft');
 
 export const deleteQuote = (db: Db, id: string) =>
   write(db, () => db.runAsync('DELETE FROM quotes WHERE id = ?', id));

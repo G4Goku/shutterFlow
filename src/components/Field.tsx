@@ -9,7 +9,7 @@ import { Txt } from './Txt';
 
 type InputProps = Omit<TextInputProps, 'style'> & { label: string; style?: StyleProp<TextStyle> };
 
-function Input({ label, style, ...rest }: InputProps) {
+export function Input({ label, style, ...rest }: InputProps) {
   return (
     <TextInput
       accessibilityLabel={label}

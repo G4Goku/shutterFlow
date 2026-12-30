@@ -25,9 +25,11 @@ export type FormValues = Record<string, string>;
 export type FormField = {
   key: string; label: string; placeholder?: string; optional?: boolean;
   kind?: 'text' | 'money' | 'date' | 'phone' | 'choice'; options?: string[];
+  /** For a date: something to know about the day that is picked. It does not stop the save. */
+  note?: (value: string) => string | undefined;
 };
 export type FormProps = {
-  title: string; fields: FormField[]; initial?: FormValues;
+  title: string; message?: string; fields: FormField[]; initial?: FormValues; saveLabel?: string;
   /** Throw an Error to keep the sheet open and show its message. */
   onSave: (values: FormValues) => Promise<unknown> | void;
   onDelete?: () => void; deleteLabel?: string;
@@ -127,7 +129,9 @@ function SheetTitle({ title, close: done }: { title: string; close?: () => void 
   );
 }
 
-function Form({ title, fields, initial = {}, onSave, onDelete, deleteLabel = 'Delete', close: done }: FormProps & { close: () => void }) {
+function Form({
+  title, message, fields, initial = {}, saveLabel = 'Save', onSave, onDelete, deleteLabel = 'Delete', close: done,
+}: FormProps & { close: () => void }) {
   const [values, setValues] = useState<FormValues>(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -148,13 +152,21 @@ function Form({ title, fields, initial = {}, onSave, onDelete, deleteLabel = 'De
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <SheetTitle title={title} close={done} />
-      {fields.map(({ key, label, placeholder, kind = 'text', options = [] }) => {
+      {!!message && <Txt size={15} color="muted" line={22}>{message}</Txt>}
+      {fields.map(({ key, label, placeholder, kind = 'text', options = [], note }) => {
         const value = values[key] ?? '';
         const set = (next: string) => {
           setError('');
           setValues((old) => ({ ...old, [key]: next }));
         };
-        if (kind === 'date') return <DateField key={key} label={label} value={value} onChange={set} />;
+        if (kind === 'date') {
+          return (
+            <View key={key} style={styles.choice}>
+              <DateField label={label} value={value} onChange={set} />
+              <ErrorLine text={note?.(value) ?? ''} />
+            </View>
+          );
+        }
         if (kind === 'money') {
           return (
             <MoneyField
@@ -180,7 +192,7 @@ function Form({ title, fields, initial = {}, onSave, onDelete, deleteLabel = 'De
         );
       })}
       <ErrorLine text={error} />
-      <PillButton label="Save" disabled={busy} onPress={() => void save()} />
+      <PillButton label={saveLabel} disabled={busy} onPress={() => void save()} />
       {onDelete && (
         <PillButton
           label={deleteLabel} kind="danger" disabled={busy}

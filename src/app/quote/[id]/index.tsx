@@ -12,7 +12,7 @@ import { ErrorLine, Screen, Section, TotalFooter } from '@/components/Screen';
 import { CheckMark, Toggle } from '@/components/Toggle';
 import { Txt } from '@/components/Txt';
 import { useLoadedRows } from '@/data/db';
-import { copyQuote, deleteQuote, newId, saveQuote, setQuoteSent } from '@/data/repository';
+import { copyQuote, deleteQuote, newId, saveQuote, setQuotesSent } from '@/data/repository';
 import {
   QUOTE, quoteFromType, sameName, splitList, toQuote, toWorkType, WORK_TYPES, type QuoteRow, type WorkType, type WorkTypeRow,
 } from '@/data/rows';
@@ -146,7 +146,7 @@ function Form({ types, saved }: { types: WorkType[]; saved?: Quote }) {
     { label: 'Make a copy', onPress: () => attempt(copy()) },
     ...(status === 'accepted' ? [] : [{
       label: status === 'sent' ? 'Mark as draft' : 'Mark as sent',
-      onPress: () => attempt(setQuoteSent(db, quote.id, status !== 'sent')),
+      onPress: () => attempt(setQuotesSent(db, [quote.id], status !== 'sent')),
     }]),
     { label: 'Delete quote', danger: true, onPress: () => void remove() },
   ]);
