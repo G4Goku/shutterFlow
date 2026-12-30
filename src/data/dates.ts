@@ -1,0 +1,28 @@
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Date -> 2027-01-09, in the phone's own time zone. */
+export function toIso(date: Date) {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+export const today = () => toIso(new Date());
+
+/** 2027-01-09 -> Date at midday, so no time zone can move it to another day. */
+export function fromIso(iso: string) {
+  const [year, month, day] = iso.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+
+export const dayOf = (iso: string) => String(Number(iso.slice(8, 10)));
+export const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1] ?? '';
+
+/** 9 Jan, or 9 Jan 2027 when it is not the current year. */
+export function showDate(iso: string, now = today()) {
+  const year = iso.slice(0, 4);
+  return `${dayOf(iso)} ${monthOf(iso)}${year === now.slice(0, 4) ? '' : ` ${year}`}`;
+}
+
+export function isIsoDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && toIso(fromIso(value)) === value;
+}

@@ -1,0 +1,197 @@
+import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+
+import { Card } from '@/components/Card';
+import { attempt, confirm, notify, openForm, openMenu, type FormField } from '@/components/FormSheet';
+import { Icon } from '@/components/Icon';
+import { PaidRing } from '@/components/PaidRing';
+import { DotsButton, LinkButton, RoundButton } from '@/components/PillButton';
+import { Screen, Section } from '@/components/Screen';
+import { CheckMark } from '@/components/Toggle';
+import { Txt } from '@/components/Txt';
+import { CREW_PAY_FOR_WORK, type CrewPay } from '@/data/crewPay';
+import { dayOf, monthOf, showDate } from '@/data/dates';
+import { useLoadedRows, useRows } from '@/data/db';
+import {
+  addEvent, deleteEvent, deleteWork, peopleOnEvent, setEventDone, setWorkFinished, updateEvent,
+} from '@/data/repository';
+import {
+  EVENTS_FOR_WORK, ITEMS_FOR_WORK, PAYMENTS_FOR_WORK, type EventRow, type ItemRow, type PaymentRow,
+} from '@/data/rows';
+import { balanceDue, crewToPay, paidPart, received, rupees } from '@/data/totals';
+import { useWork } from '@/data/useWork';
+import { colors } from '@/theme/colors';
+
+const EVENT_FIELDS: FormField[] = [
+  { key: 'name', label: 'Event name', placeholder: 'Like Haldi' },
+  { key: 'date', label: 'Date', kind: 'date' },
+  { key: 'place', label: 'Place', placeholder: 'Hall, church, city' },
+];
+
+export default function Work() {
+  const db = useSQLiteContext();
+  const { id, work } = useWork();
+  const events = useRows<EventRow>(EVENTS_FOR_WORK, [id]);
+  const payments = useLoadedRows<PaymentRow>(PAYMENTS_FOR_WORK, [id]);
+  const crew = useLoadedRows<CrewPay>(CREW_PAY_FOR_WORK, [id]);
+  const items = useRows<ItemRow>(ITEMS_FOR_WORK, [id]);
+  if (!work || !payments || !crew) return <Screen title="" />;
+
+  const got = received(payments);
+  const toPay = crewToPay(crew);
+  const extra = Object.entries(JSON.parse(work.extra_values) as Record<string, string>).filter(([, value]) => value);
+  const open = (pathname: '/work/[id]/payments' | '/work/[id]/crew' | '/work/[id]/items' | '/work/[id]/edit') =>
+    router.push({ pathname, params: { id } });
+
+  const add = () => openForm({
+    title: 'Add event', fields: EVENT_FIELDS,
+    onSave: ({ name, date, place }) => addEvent(db, id, { name, date, place }),
+  });
+  const removeEvent = async (event: EventRow) => {
+    const people = await peopleOnEvent(db, event.id);
+    const yes = await confirm({
+      title: `Delete ${event.name}?`,
+      message: people.length > 0 ? `${people.join(', ')} worked it. Their pay for this event is removed too.` : undefined,
+      yes: 'Delete',
+    });
+    if (yes) attempt(deleteEvent(db, event.id));
+  };
+  const editEvent = (event: EventRow) => openForm({
+    title: 'Edit event', fields: EVENT_FIELDS, initial: { name: event.name, date: event.date, place: event.place },
+    onSave: ({ name, date, place }) => updateEvent(db, event.id, { name, date, place }),
+    onDelete: () => void removeEvent(event), deleteLabel: 'Delete event',
+  });
+
+  const remove = async () => {
+    const yes = await confirm({
+      title: `Delete ${work.client}?`,
+      message: 'Its events, payments, crew pay and items are deleted too. This cannot be undone.', yes: 'Delete',
+    });
+    if (!yes) return;
+    router.dismissTo('/');
+    attempt(deleteWork(db, id));
+  };
+  const menu = () => openMenu(work.client, [
+    { label: 'Edit details', onPress: () => open('/work/[id]/edit') },
+    {
+      label: work.is_finished ? 'Open it again' : 'Mark as finished',
+      onPress: () => attempt(setWorkFinished(db, id, !work.is_finished)),
+    },
+    { label: 'Delete work', danger: true, onPress: () => void remove() },
+  ]);
+  const call = (phone: string) =>
+    Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`).catch(() => notify('This phone cannot make the call.'));
+
+  return (
+    <Screen
+      title={work.client} sub={work.is_finished ? `${work.type_name}, finished` : work.type_name}
+      right={<RoundButton icon="dots" label="More" onPress={menu} />}
+    >
+      <Card style={styles.money} onPress={() => open('/work/[id]/payments')}>
+        <PaidRing size={64} part={paidPart(work.budget, got)} icon={work.icon_key} />
+        <View style={styles.fill}>
+          <View style={styles.amounts}>
+            <Amount label="Received" value={rupees(got)} color="ok" />
+            <Amount label="Due" value={rupees(balanceDue(work.budget, got))} color="due" />
+          </View>
+          <Txt size={13} color="muted">of {rupees(work.budget)} budget</Txt>
+        </View>
+        <Icon name="next" size={20} />
+      </Card>
+
+      <Card style={styles.events}>
+        <Section title="Events" right={<LinkButton label="+ Add" onPress={add} />} />
+        {events.map((event) => (
+          <View key={event.id} style={styles.event}>
+            <Pressable
+              accessibilityRole="checkbox" accessibilityState={{ checked: !!event.is_done }}
+              accessibilityLabel={`${event.name}, ${showDate(event.date)}, ${event.place}`}
+              onPress={() => attempt(setEventDone(db, event.id, !event.is_done))} style={styles.eventMain}
+            >
+              <View style={styles.date}>
+                <Txt size={18} line={22} w={700} color="primary" maxFontSizeMultiplier={1.2}>{dayOf(event.date)}</Txt>
+                <Txt size={12} line={16} w={700} color="primary" maxFontSizeMultiplier={1.2}>{monthOf(event.date)}</Txt>
+              </View>
+              <View style={styles.fill}>
+                <Txt size={15} w={700}>{event.name}</Txt>
+                <Txt size={14} color="muted">{event.place}</Txt>
+              </View>
+              <CheckMark on={!!event.is_done} />
+            </Pressable>
+            <DotsButton label={`Edit ${event.name}`} onPress={() => editEvent(event)} />
+          </View>
+        ))}
+        {events.length === 0 && <Txt size={14} color="muted" style={styles.none}>No events yet.</Txt>}
+      </Card>
+
+      <View style={styles.pair}>
+        <Card style={styles.tile} onPress={() => open('/work/[id]/crew')}>
+          <Txt w={700}>People</Txt>
+          <Txt size={14} color="muted">{crew.length === 1 ? '1 person' : `${crew.length} people`}</Txt>
+          <Txt size={14} w={700} color={toPay ? 'due' : crew.length ? 'ok' : 'primary'}>
+            {toPay ? `${rupees(toPay)} to pay` : crew.length ? 'All paid' : 'Add people'}
+          </Txt>
+        </Card>
+        <Card style={styles.tile} onPress={() => open('/work/[id]/items')}>
+          <Txt w={700}>Items</Txt>
+          <Txt size={14} color="muted">{items.filter((item) => item.delivered_on).length} of {items.length} delivered</Txt>
+          <Txt size={14} w={700} color="primary">See list</Txt>
+        </Card>
+      </View>
+
+      {(!!work.phone || extra.length > 0) && (
+        <View>
+          {!!work.phone && (
+            <Pressable
+              accessibilityRole="button" accessibilityLabel={`Call ${work.phone}`} style={styles.line}
+              onPress={() => void call(work.phone ?? '')}
+            >
+              <Txt size={15} color="muted">Phone</Txt>
+              <Txt size={15} w={700} color="primary">{work.phone}</Txt>
+            </Pressable>
+          )}
+          {extra.map(([name, value]) => (
+            <View key={name} style={styles.line}>
+              <Txt size={15} color="muted" style={styles.shrink}>{name}</Txt>
+              <Txt size={15} w={700} style={styles.value}>{value}</Txt>
+            </View>
+          ))}
+        </View>
+      )}
+      {!!work.notes && (
+        <Card>
+          <Txt w={700}>Notes</Txt>
+          <Txt size={14} color="muted" line={20}>{work.notes}</Txt>
+        </Card>
+      )}
+    </Screen>
+  );
+}
+
+function Amount({ label, value, color }: { label: string; value: string; color: 'ok' | 'due' }) {
+  return (
+    <View style={styles.amount}>
+      <Txt size={13} color="muted">{label}</Txt>
+      <Txt size={19} w={700} color={color}>{value}</Txt>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  money: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
+  fill: { flex: 1 },
+  pair: { flexDirection: 'row', gap: 12 },
+  // Large amounts go under each other on a small phone, so they are never cut off.
+  amounts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
+  amount: { flexGrow: 1, minWidth: '42%' },
+  events: { paddingTop: 6, paddingBottom: 4, paddingRight: 6 },
+  event: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line },
+  eventMain: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  date: { minWidth: 36, alignItems: 'center' },
+  none: { paddingBottom: 14 },
+  tile: { flex: 1, minHeight: 92, gap: 2 },
+  line: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  shrink: { flexShrink: 1 },
+  value: { flexShrink: 1, textAlign: 'right' },
+});

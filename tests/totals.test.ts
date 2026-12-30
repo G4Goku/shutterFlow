@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { showDate, isIsoDate } from '../src/data/dates';
+import { splitList } from '../src/data/rows';
+import {
+  balanceDue, crewAgreed, crewPaid, crewToPay, nextEvent, paidPart, received, rupees, toAmount, yourShare,
+} from '../src/data/totals';
+import { quoteTotal } from '../src/quote/types';
+
+test('the example in the plan: 1,20,000 with 40,000 and 35,000 received', () => {
+  const got = received([{ amount: 40000 }, { amount: 35000 }]);
+  assert.equal(got, 75000);
+  assert.equal(balanceDue(120000, got), 45000);
+  assert.equal(paidPart(120000, got), 0.625);
+});
+
+test('due never goes below 0 and the ring never passes full', () => {
+  assert.equal(balanceDue(1000, 1500), 0);
+  assert.equal(paidPart(1000, 1500), 1);
+  assert.equal(paidPart(0, 500), 0);
+});
+
+test('crew to pay is worked out for each person', () => {
+  const crew = [{ agreed: 9000, paid: 3000 }, { agreed: 4000, paid: 5000 }];
+  assert.equal(crewAgreed(crew), 13000);
+  assert.equal(crewPaid(crew), 8000);
+  assert.equal(crewToPay(crew), 6000);
+  assert.equal(yourShare(10000, 13000), -3000);
+});
+
+test('next event is the earliest one from today that is not done', () => {
+  const event = (date: string, is_done = 0) => ({ date, is_done });
+  const events = [event('2027-01-11'), event('2026-12-01'), event('2027-01-05', 1), event('2027-01-09')];
+  assert.equal(nextEvent(events, '2026-12-30')?.date, '2027-01-09');
+  assert.equal(nextEvent(events, '2027-01-11')?.date, '2027-01-11');
+  assert.equal(nextEvent(events, '2028-01-01'), undefined);
+});
+
+test('quote total counts what is on, minus the discount, never below 0', () => {
+  const row = (price: number, isOn: boolean) => ({ name: 'x', price, isOn, crewLines: [] });
+  const quote = { events: [row(10000, true), row(5000, false)], items: [row(2000, true)], discount: 1500 };
+  assert.equal(quoteTotal(quote), 10500);
+  assert.equal(quoteTotal({ ...quote, discount: 99999 }), 0);
+});
+
+test('money, dates and lists are shown and read the right way', () => {
+  assert.equal(rupees(120000), '₹1,20,000');
+  assert.equal(rupees(12345678), '₹1,23,45,678');
+  assert.equal(rupees(-3000), '-₹3,000');
+  assert.equal(rupees(0), '₹0');
+  assert.equal(toAmount('₹1,20,000'), 120000);
+  assert.equal(toAmount(''), 0);
+  assert.equal(showDate('2027-01-09', '2026-12-30'), '9 Jan 2027');
+  assert.equal(showDate('2026-01-09', '2026-12-30'), '9 Jan');
+  assert.equal(isIsoDate('2027-02-30'), false);
+  assert.deepEqual(splitList(' Haldi, , haldi,Party '), ['Haldi', 'Party']);
+});
