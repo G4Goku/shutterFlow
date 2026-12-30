@@ -10,10 +10,10 @@
     "backgroundColor": "#151117",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourname.shutterflow"
+      "bundleIdentifier": "com.zerofilterstories.shutterflow"
     },
     "android": {
-      "package": "com.yourname.shutterflow",
+      "package": "com.zerofilterstories.shutterflow",
       "adaptiveIcon": {
         "backgroundColor": "#3B2841",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -43,6 +43,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "59d08ff1-6621-405c-a3f2-77937e46b735"
+      }
+    },
+    "owner": "gokul_8129"
   }
 }
