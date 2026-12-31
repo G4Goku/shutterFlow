@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -6,7 +7,7 @@ import { Card } from '@/components/Card';
 import { attempt, confirm, notify, openForm, reasonOf } from '@/components/FormSheet';
 import { PillButton } from '@/components/PillButton';
 import { AddChip, RemovableChip } from '@/components/RemovableChip';
-import { Screen, Section } from '@/components/Screen';
+import { Logo, Screen, Section } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
 import { restoreBackup } from '@/data/backup';
 import { exportBackup, pickBackup } from '@/data/backupFile';
@@ -103,6 +104,10 @@ export default function Settings() {
           />
         </View>
       </Card>
+      <View style={styles.about}>
+        <Logo size={96} />
+        <Txt size={14} color="muted">ZF ADMIN, version {Constants.expoConfig?.version}</Txt>
+      </View>
     </Screen>
   );
 }
@@ -121,4 +126,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   buttons: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
+  about: { alignItems: 'center', gap: 8, paddingTop: 12 },
 });

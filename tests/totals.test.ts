@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showDate, isIsoDate } from '../src/data/dates';
+import { isIsoDate, longDate, showDate, whenIs } from '../src/data/dates';
 import { matches, splitList } from '../src/data/rows';
 import {
   balanceDue, crewAgreed, crewPaid, crewToPay, expensesTotal, nextEvent, paidPart, received, rupees, toAmount, yourShare,
@@ -64,4 +64,12 @@ test('money, dates and lists are shown and read the right way', () => {
   assert.equal(showDate('2026-01-09', '2026-12-30'), '9 Jan');
   assert.equal(isIsoDate('2027-02-30'), false);
   assert.deepEqual(splitList(' Haldi, , haldi,Party '), ['Haldi', 'Party']);
+});
+
+test('how far away the next event is', () => {
+  assert.equal(whenIs('2026-12-31', '2026-12-31'), 'Today');
+  assert.equal(whenIs('2027-01-01', '2026-12-31'), 'Tomorrow');
+  assert.equal(whenIs('2027-01-09', '2026-12-31'), 'In 9 days');
+  assert.equal(whenIs('2027-04-01', '2027-03-01'), 'In 31 days');
+  assert.equal(longDate('2026-12-31'), 'Thursday, 31 Dec');
 });

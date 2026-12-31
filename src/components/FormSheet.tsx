@@ -252,8 +252,11 @@ export function SheetHost({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  dim: { backgroundColor: 'rgba(10, 6, 14, 0.55)' },
-  sheet: { flexShrink: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bg },
+  dim: { backgroundColor: 'rgba(14, 8, 7, 0.65)' },
+  sheet: {
+    flexShrink: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, borderTopColor: colors.primary,
+    backgroundColor: colors.bg,
+  },
   body: { paddingTop: 22, paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
   title: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   shrink: { flexShrink: 1 },

@@ -13,6 +13,7 @@ type Kind =
   | 'text' | 'text?' | 'int' | 'flag' | 'date' | 'date?' | 'json'
   | 'names' | 'quoteEvents' | 'quoteItems' | 'values' | 'status';
 type Row = Record<string, string | number | null>;
+/** The app was called ShutterFlow. The mark in the file stays, so old and new backups both restore. */
 export type Backup = { app: 'ShutterFlow'; version: number; exportedAt: string; tables: Record<string, Row[]> };
 
 /** Parents come before children, so rows can go back in this order. */
@@ -89,14 +90,14 @@ export function readBackup(text: string): Backup {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('This is not a ShutterFlow backup file. Nothing was changed.');
+    throw new Error('This is not a ZF ADMIN backup file. Nothing was changed.');
   }
   if (!isObject(data) || data.app !== 'ShutterFlow' || !isObject(data.tables)) {
-    throw new Error('This is not a ShutterFlow backup file. Nothing was changed.');
+    throw new Error('This is not a ZF ADMIN backup file. Nothing was changed.');
   }
   if (!Number.isInteger(data.version) || (data.version as number) < 1) throw broken('no version');
   if ((data.version as number) > BACKUP_VERSION) {
-    throw new Error('This backup was made by a newer ShutterFlow. Update the app first. Nothing was changed.');
+    throw new Error('This backup was made by a newer ZF ADMIN. Update the app first. Nothing was changed.');
   }
   if (!isText(data.exportedAt) || Number.isNaN(Date.parse(data.exportedAt))) throw broken('no date');
 

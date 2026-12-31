@@ -26,7 +26,7 @@ export function SearchField({ label, value, onChange }: { label: string; value: 
 const styles = StyleSheet.create({
   box: {
     minHeight: 50, paddingLeft: 14, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line,
-    borderRadius: 25, backgroundColor: colors.card,
+    borderRadius: 14, backgroundColor: colors.card,
   },
   input: { flex: 1, minWidth: 0, paddingHorizontal: 10, borderWidth: 0, backgroundColor: 'transparent' },
   clear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

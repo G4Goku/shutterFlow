@@ -30,11 +30,11 @@ export function AddChip({ label, onPress }: { label: string; onPress: () => void
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', minHeight: 48, maxWidth: '100%', borderRadius: 24, backgroundColor: colors.soft },
+  chip: { flexDirection: 'row', minHeight: 48, maxWidth: '100%', borderRadius: 14, backgroundColor: colors.soft },
   name: { flexShrink: 1, justifyContent: 'center', paddingLeft: 14, paddingVertical: 6 },
   remove: { width: 42, alignItems: 'center', justifyContent: 'center' },
   add: {
-    minHeight: 48, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1.5, borderStyle: 'dashed',
+    minHeight: 48, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed',
     borderColor: colors.edge, justifyContent: 'center',
   },
   dim: { opacity: 0.6 },

@@ -166,8 +166,8 @@ test('backup: everything comes back on a new phone, and a broken file changes no
     change(data);
     return JSON.stringify(data);
   };
-  assert.throws(() => readBackup(text.slice(0, -40)), /not a ShutterFlow/);
-  assert.throws(() => readBackup('{}'), /not a ShutterFlow/);
+  assert.throws(() => readBackup(text.slice(0, -40)), /not a ZF ADMIN/);
+  assert.throws(() => readBackup('{}'), /not a ZF ADMIN/);
   assert.throws(() => readBackup(bad((d) => { delete d.tables.payments; })), /payments is missing/);
   assert.throws(() => readBackup(bad((d) => { d.tables.payments[0].amount = '40000'; })), /payments, amount/);
   assert.throws(() => readBackup(bad((d) => { d.tables.works = []; })), /without its works/);

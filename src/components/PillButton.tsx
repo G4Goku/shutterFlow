@@ -73,14 +73,14 @@ export function DotsButton({ label, onPress }: { label: string; onPress: () => v
 
 const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1 },
-  large: { minHeight: 54, borderRadius: 27, paddingHorizontal: 22 },
-  small: { minHeight: 48, borderRadius: 24, paddingHorizontal: 16 },
+  large: { minHeight: 54, borderRadius: 16, paddingHorizontal: 22 },
+  small: { minHeight: 48, borderRadius: 14, paddingHorizontal: 16 },
   label: { textAlign: 'center', flexShrink: 1 },
   dim: { opacity: 0.6 },
   link: { minHeight: 48, paddingHorizontal: 4, justifyContent: 'center' },
   center: { alignItems: 'center' },
   round: {
-    width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card,
+    width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card,
     alignItems: 'center', justifyContent: 'center',
   },
   dots: { width: 40, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

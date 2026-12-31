@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "ShutterFlow",
+    "name": "ZF ADMIN",
     "slug": "shutterflow",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "shutterflow",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#151117",
+    "backgroundColor": "#281917",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.zerofilterstories.shutterflow"
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.zerofilterstories.shutterflow",
       "adaptiveIcon": {
-        "backgroundColor": "#3B2841",
+        "backgroundColor": "#281917",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -30,9 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#151117",
+          "backgroundColor": "#281917",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 200
         }
       ],
       "expo-sqlite",

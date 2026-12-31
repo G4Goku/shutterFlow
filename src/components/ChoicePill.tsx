@@ -30,7 +30,7 @@ export function Choices({ options, value, onPick }: {
 
 const styles = StyleSheet.create({
   pill: {
-    minHeight: 48, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: colors.line,
+    minHeight: 48, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.line,
     backgroundColor: colors.card, justifyContent: 'center',
   },
   on: { backgroundColor: colors.primary, borderColor: colors.primary },

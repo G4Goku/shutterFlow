@@ -73,7 +73,7 @@ export default function Expenses() {
           <View style={styles.types}>
             {types.map((type) => (
               <View key={type.name} style={styles.between}>
-                <Txt size={15} color="heroMuted">{type.name}</Txt>
+                <Txt size={15} color="muted">{type.name}</Txt>
                 <Txt size={15} w={700}>{rupees(expensesTotal(type.rows))}</Txt>
               </View>
             ))}
@@ -107,7 +107,7 @@ export default function Expenses() {
 }
 
 const styles = StyleSheet.create({
-  types: { gap: 4, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.22)' },
+  types: { gap: 4, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   list: { paddingVertical: 0, paddingHorizontal: 16 },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },

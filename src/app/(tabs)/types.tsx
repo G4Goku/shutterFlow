@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   card: { paddingVertical: 0 },
   head: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
   icon: {
-    width: 44, height: 44, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center',
+    width: 44, height: 44, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center',
   },
   iconOn: { backgroundColor: colors.primary },
   fill: { flex: 1 },

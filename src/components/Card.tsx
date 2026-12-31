@@ -23,6 +23,6 @@ export function Card({ children, style, onPress, label, ...rest }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 20, padding: 14 },
+  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 16, padding: 14 },
   pressed: { opacity: 0.75 },
 });

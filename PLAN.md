@@ -1,8 +1,10 @@
-# ShutterFlow: build plan (React Native + Expo)
+# ZF ADMIN: build plan (React Native + Expo)
+
+Called ShutterFlow until version 1.2.0. The package name, the database file, the Expo project and the mark inside backup files keep the old name. Changing them would make phones treat it as a different app, or lose the saved data.
 
 A personal work tracker for a photographer. Dark UI only. All data is saved on the phone. No login and no server.
 
-**UI design (approved):** https://claude.ai/artifact/4ycqHXfj5xMVQemWwzYozk
+**First UI design (the layout still holds, the colours and shapes are now in section 4):** https://claude.ai/artifact/4ycqHXfj5xMVQemWwzYozk
 
 Press Play on "Full app" to tap through every screen. The link is private to your Claude account, so a coding agent may not be able to open it. Export the screens (Share > Export > PNG) into `docs/ui/` for the agent. Section 4 has the colours, sizes and rules in text.
 
@@ -44,7 +46,7 @@ npm install @cantoo/pdf-lib @pdf-lib/fontkit @expo-google-fonts/manrope @expo-go
 
 Copy the starter `src` and `assets` folders and this `PLAN.md` into the project. Replace files when asked.
 
-In `app.json`, set `name` to `ShutterFlow`, `userInterfaceStyle` to `dark`, the splash `backgroundColor` to `#151117`, and add `"package": "com.yourname.shutterflow"` inside `android`. The package name is permanent once the app is on the Play Store.
+In `app.json`, set `name` to `ZF ADMIN`, `userInterfaceStyle` to `dark`, the splash `backgroundColor` to `#281917`, and add `"package": "com.yourname.shutterflow"` inside `android`. The package name is permanent once the app is on the Play Store.
 
 Start it:
 
@@ -71,7 +73,7 @@ src/
     work/[id]/               index, edit, payments, crew, crew-edit, items, expenses
     owed/                    clients, crew (who owes what)
     quote/[id]/              index (edit), preview
-  components/                TabBar, Card, PaidRing, HeroPanel, PillButton,
+  components/                TabBar, Card, PaidRing, Meter, HeroPanel, PillButton,
                              ChoicePill, RemovableChip, FormSheet, SearchField,
                              Selection, TabList, settle
   data/
@@ -94,31 +96,34 @@ src/
 
 | Name | Hex | Used for |
 |---|---|---|
-| bg | `#151117` | Screen background |
-| card | `#211B24` | Cards, inputs, bottom bar |
-| line | `#352C39` | Card borders, dividers |
-| edge | `#7F7784` | Input borders, empty checks |
-| ink | `#F3EEF5` | Main text |
-| muted | `#ADA2B2` | Secondary text |
-| primary | `#D9A9E2` | Main buttons, selected state |
-| onPrimary | `#2B0F31` | Text on primary |
-| soft | `#3B2841` | Hero panel, chips, quiet buttons |
-| heroMuted | `#D5CCD9` | Labels on the hero panel |
-| ok | `#7FD6AE` | Received, paid, done |
-| due | `#F5B26B` | Money still due, form errors |
+| bg | `#281917` | Brand brown. Screen background, icon, splash |
+| card | `#342523` | Cards, inputs, bottom bar |
+| line | `#463936` | Card borders, dividers, unlit ticks |
+| edge | `#897E79` | Input borders, empty checks |
+| ink | `rgba(255, 250, 241, 0.86)` | Brand cream. Main text |
+| muted | `#B2A9A3` | Secondary text |
+| primary | `#D6B77A` | Brand gold. Main buttons, selected state, lit ticks |
+| onPrimary | `#281917` | Text on primary |
+| soft | `#473529` | Chips, quiet buttons, selected tab |
+| knob | `#FFFAF1` | The knob of a switch |
+| ok | `#9CCB9B` | Received, paid, done |
+| due | `#F29C7E` | Money still due, form errors |
 
 ### Sizes
 
 - Screen side padding 20. Gap between cards 16, between list rows 10.
-- Card: radius 20, 1 px `line` border, padding 14 to 16. Hero panel: radius 24, padding 20.
-- Input: height 48, radius 14. Main button: height 54, fully rounded, full width.
+- Card: radius 16, 1 px `line` border, padding 14 to 16. Hero panel: radius 8, padding 20.
+- Input: height 48, radius 14. Main button: height 54, radius 16, full width. One gold button on each screen.
 - Every tap target at least 48 high on Android.
-- Screen title 26 / w800. Sub-screen title 23 / w800. Hero amount 38 / w800. Card title 16 to 17 / w700. Secondary text 14 / w500.
+- Tab title 28 / w800. Sub-screen title 23 / w800. Hero amount 40 / w800. Card title 16 to 17 / w700. Secondary text 14 / w500.
 
 ### Shared components
 
-- **Bottom bar:** floating pill, 20 from the edges, 64 high. Four tabs: Works, Quotes, Types, Settings. The selected tab turns `primary` and shows icon plus name. The other tabs show only the icon and need an `accessibilityLabel`. A round 64 px `+` button sits to its right and starts a new work, or a new quote when the Quotes tab is open.
-- **Paid ring:** circle around the work type icon. The filled part is `received / budget`, capped at 1.
+- **Hero panel:** the main amount of a screen, framed by four gold corners like a viewfinder. The corners close in once when the screen opens, unless the phone is set to reduce motion.
+- **Meter:** a row of ticks under an amount, lit up to `received / budget`.
+- **Logo:** `assets/images/logo.svg` is the source. The icons and `logo.png` are made from it.
+- **Bottom bar:** floating bar, 20 from the edges, 66 high. Four tabs with icon and name: Works, Quotes, Types, Settings. A `soft` mark slides to the selected tab. A round 66 px `+` button, drawn like a shutter button, sits to its right and starts a new work, or a new quote when the Quotes tab is open.
+- **Paid ring:** 24 ticks around the work type icon, like a lens dial. The lit part is `received / budget`, capped at 1. All are lit only when it is paid in full.
 - **Form sheet:** one reusable bottom sheet with a title, up to three fields, an error line and Save. Every "Add" button uses it.
 - **Selecting rows:** press and hold a row, then tap others. "3 selected" covers the title, and the actions take the place of the footer or bottom bar. The back button stops selecting. Search and filters are dimmed and locked meanwhile, so only rows in the list can be selected.
 
@@ -289,6 +294,15 @@ The PDF, download and share code is already in the starter. This phase builds th
 - [x] Select many: works, quotes, events, items, people, installments and expenses
 
 **Done when:** after Settle everything on both breakdown screens, Home shows ₹0 for both, and each settled payment can be edited or deleted.
+
+### Phase 12: ZF ADMIN
+- [x] New name, app icon, splash screen and colours. The icon is drawn again from the logo as clean shapes
+- [x] Viewfinder panel, ticks for what is paid, names on every tab
+- [x] Home: today's date, received out of all budgets, and how many days until the next event
+- [x] Work page: Call and Record payment right under the money
+- [x] Settings: the installed version
+
+**Done when:** version 1.2.0 installs over 1.1.0, shows the new icon and name, and every work is still there.
 
 ## 7. Build an installable app
 

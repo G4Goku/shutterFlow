@@ -6,9 +6,10 @@ import { Card } from '@/components/Card';
 import { attempt, confirm, notify, openForm, openMenu, type FormField } from '@/components/FormSheet';
 import { Icon } from '@/components/Icon';
 import { PaidRing } from '@/components/PaidRing';
-import { DotsButton, LinkButton, RoundButton } from '@/components/PillButton';
+import { DotsButton, LinkButton, PillButton, RoundButton } from '@/components/PillButton';
 import { Screen, Section } from '@/components/Screen';
 import { countOf, SelectMark, someOf, useSelection, type SelectAction } from '@/components/Selection';
+import { recordPayment } from '@/components/settle';
 import { CheckMark } from '@/components/Toggle';
 import { Txt } from '@/components/Txt';
 import { CREW_PAY_FOR_WORK, type CrewPay } from '@/data/crewPay';
@@ -38,6 +39,7 @@ export default function Work() {
   if (!work || !payments || !crew) return <Screen title="" />;
 
   const got = received(payments);
+  const due = balanceDue(work.budget, got);
   const toPay = crewToPay(crew);
   const extra = Object.entries(JSON.parse(work.extra_values) as Record<string, string>).filter(([, value]) => value);
   const open = (page: 'payments' | 'crew' | 'items' | 'expenses' | 'edit') =>
@@ -119,12 +121,23 @@ export default function Work() {
         <View style={styles.fill}>
           <View style={styles.amounts}>
             <Amount label="Received" value={rupees(got)} color="ok" />
-            <Amount label="Due" value={rupees(balanceDue(work.budget, got))} color="due" />
+            <Amount label="Due" value={rupees(due)} color="due" />
           </View>
           <Txt size={13} color="muted">of {rupees(work.budget)} budget</Txt>
         </View>
         <Icon name="next" size={20} />
       </Card>
+
+      {(due > 0 || !!work.phone) && (
+        <View style={styles.quick}>
+          {!!work.phone && (
+            <PillButton small kind="quiet" icon="phone" label="Call" style={styles.quickButton} onPress={() => void call(work.phone ?? '')} />
+          )}
+          {due > 0 && (
+            <PillButton small kind="quiet" icon="rupee" label="Record payment" style={styles.quickButton} onPress={() => recordPayment(db, work, due)} />
+          )}
+        </View>
+      )}
 
       <Card style={styles.events}>
         <Section title="Events" right={<LinkButton label="+ Add" onPress={add} />} />
@@ -158,6 +171,7 @@ export default function Work() {
 
       <View style={styles.pair}>
         <Card style={styles.tile} onPress={() => open('crew')}>
+          <Icon name="people" color="primary" />
           <Txt w={700}>People</Txt>
           <Txt size={14} color="muted">{crew.length === 1 ? '1 person' : `${crew.length} people`}</Txt>
           <Txt size={14} w={700} color={toPay ? 'due' : crew.length ? 'ok' : 'primary'}>
@@ -165,6 +179,7 @@ export default function Work() {
           </Txt>
         </Card>
         <Card style={styles.tile} onPress={() => open('items')}>
+          <Icon name="box" color="primary" />
           <Txt w={700}>Items</Txt>
           <Txt size={14} color="muted">{items.filter((item) => item.delivered_on).length} of {items.length} delivered</Txt>
           <Txt size={14} w={700} color="primary">See list</Txt>
@@ -172,6 +187,7 @@ export default function Work() {
       </View>
 
       <Card style={styles.expenses} onPress={() => open('expenses')}>
+        <Icon name="receipt" color="primary" />
         <View style={styles.fill}>
           <Txt w={700}>Other expenses</Txt>
           <Txt size={14} color="muted">
@@ -225,6 +241,8 @@ function Amount({ label, value, color }: { label: string; value: string; color: 
 const styles = StyleSheet.create({
   money: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 },
   fill: { flex: 1 },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickButton: { flexGrow: 1, paddingHorizontal: 10 },
   pair: { flexDirection: 'row', gap: 12 },
   // Large amounts go under each other on a small phone, so they are never cut off.
   amounts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },

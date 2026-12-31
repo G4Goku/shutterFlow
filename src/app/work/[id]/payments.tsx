@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Card } from '@/components/Card';
 import { attempt, confirm, openForm } from '@/components/FormSheet';
 import { HeroPanel } from '@/components/HeroPanel';
+import { Meter } from '@/components/Meter';
 import { PillButton } from '@/components/PillButton';
 import { Screen, Section } from '@/components/Screen';
 import { countOf, SelectMark, useSelection } from '@/components/Selection';
@@ -62,14 +63,14 @@ export default function Payments() {
       selection={selection} actions={[{ label: 'Delete', danger: true, onPress: () => void removePicked() }]}
     >
       <HeroPanel label="Balance due" amount={rupees(due)}>
-        <View style={styles.track}><View style={[styles.bar, { width: `${paidPart(work.budget, got) * 100}%` }]} /></View>
+        <View style={styles.meter}><Meter part={paidPart(work.budget, got)} /></View>
         <View style={styles.between}>
           <Txt size={14}>{rupees(got)} received</Txt>
           <Txt size={14}>{rupees(work.budget)} budget</Txt>
         </View>
         {due > 0 && (
           <PillButton
-            small label="Settle balance" style={styles.settle}
+            small kind="quiet" label="Settle balance" style={styles.settle}
             onPress={() => settleClients(db, [{ id, client: work.client, due }])}
           />
         )}
@@ -110,8 +111,7 @@ export default function Payments() {
 }
 
 const styles = StyleSheet.create({
-  track: { height: 8, marginVertical: 10, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(255, 255, 255, 0.22)' },
-  bar: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' },
+  meter: { marginVertical: 10 },
   between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   settle: { marginTop: 14 },
   list: { paddingVertical: 0, paddingHorizontal: 16 },

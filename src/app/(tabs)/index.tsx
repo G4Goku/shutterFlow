@@ -8,13 +8,14 @@ import { ChoicePill } from '@/components/ChoicePill';
 import { attempt, confirm } from '@/components/FormSheet';
 import { HeroPanel } from '@/components/HeroPanel';
 import { Icon } from '@/components/Icon';
+import { Meter } from '@/components/Meter';
 import { PaidRing } from '@/components/PaidRing';
 import { PillButton } from '@/components/PillButton';
 import { SearchField } from '@/components/SearchField';
 import { countOf, SelectMark, someOf, useSelection, type SelectAction, type Selection } from '@/components/Selection';
 import { TabList } from '@/components/TabList';
 import { Txt } from '@/components/Txt';
-import { dayOf, monthOf } from '@/data/dates';
+import { dayOf, longDate, monthOf, whenIs } from '@/data/dates';
 import { useLoadedRows, useRows } from '@/data/db';
 import { deleteRows, setWorksFinished } from '@/data/repository';
 import {
@@ -47,6 +48,7 @@ export default function Home() {
   if (!loaded) return null;
 
   const owed = all.reduce((sum, work) => sum + balanceDue(work.budget, work.received), 0);
+  const budgets = all.reduce((sum, work) => sum + work.budget, 0);
   const crew = all.reduce((sum, work) => sum + work.crew_to_pay, 0);
   // Results sit right under the search box.
   const searching = !!search.trim();
@@ -73,7 +75,7 @@ export default function Home() {
 
   return (
     <TabList
-      title="ShutterFlow" right={<Txt size={14} color="muted">{countOf(all.length, 'work')}</Txt>}
+      title="ZF ADMIN" sub={longDate(today)} right={<Txt size={14} color="muted">{countOf(all.length, 'work')}</Txt>}
       rows={works} selection={selection} actions={actions}
       draw={(work) => <WorkCard work={work} selection={selection} />}
       empty={all.length > 0 ? <Txt color="muted" style={styles.none}>Nothing found.</Txt> : (
@@ -92,13 +94,20 @@ export default function Home() {
       {all.length > 0 && <SearchField label="Search works" value={search} onChange={setSearch} />}
       {!searching && (
         <HeroPanel label="Clients owe you" amount={rupees(owed)} onPress={() => router.push('/owed/clients')}>
+          {budgets > 0 && (
+            <View style={styles.meter}>
+              <Meter part={paidPart(budgets, budgets - owed)} />
+              <Txt size={14} color="muted">{rupees(budgets - owed)} received of {rupees(budgets)}</Txt>
+            </View>
+          )}
           <Pressable
             accessibilityRole="button" onPress={() => router.push('/owed/crew')}
             style={({ pressed }) => [styles.crew, pressed && styles.pressed]}
           >
-            <Txt size={15} color="heroMuted" style={styles.fill}>You owe crew</Txt>
-            <Txt size={15} w={700}>{rupees(crew)}</Txt>
-            <Icon name="next" size={20} />
+            <Icon name="people" size={20} color="primary" />
+            <Txt size={15} color="muted" style={styles.fill}>You owe crew</Txt>
+            <Txt size={17} w={700}>{rupees(crew)}</Txt>
+            <Icon name="next" size={20} color="primary" />
           </Pressable>
         </HeroPanel>
       )}
@@ -110,7 +119,9 @@ export default function Home() {
           </View>
           <View style={styles.fill}>
             <Txt w={700}>{next.name}, {next.client}</Txt>
-            <Txt size={14} color="muted">{next.date === today ? `Today, ${next.place}` : next.place}</Txt>
+            <Txt size={14} color="muted">
+              <Txt size={14} w={700} color="primary">{whenIs(next.date, today)}</Txt>, {next.place}
+            </Txt>
           </View>
           <Icon name="next" size={20} />
         </Card>
@@ -150,12 +161,13 @@ function WorkCard({ work, selection }: { work: WorkSummary; selection: Selection
 
 const styles = StyleSheet.create({
   crew: {
-    minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.22)',
+    minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, paddingTop: 12, borderTopWidth: 1,
+    borderTopColor: colors.line,
   },
+  meter: { gap: 8, marginTop: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   date: {
-    minWidth: 52, minHeight: 52, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center',
+    minWidth: 52, minHeight: 52, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center',
   },
   fill: { flex: 1 },
   right: { alignItems: 'flex-end' },

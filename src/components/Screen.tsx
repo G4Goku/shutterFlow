@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
@@ -20,13 +21,22 @@ type Props = {
   selection?: Selection; actions?: SelectAction[];
 };
 
-export function TabTitle({ title, right }: { title: string; right?: ReactNode }) {
+/** With "sub", it is the first screen of the app, so the logo stands in front. */
+export function TabTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   return (
     <View style={styles.tabTitle}>
-      <Txt accessibilityRole="header" size={26} w={800} style={styles.shrink}>{title}</Txt>
+      {!!sub && <Logo size={52} />}
+      <View style={styles.titles}>
+        <Txt accessibilityRole="header" size={sub ? 23 : 28} line={sub ? 28 : 36} w={800}>{title}</Txt>
+        {!!sub && <Txt size={14} color="muted">{sub}</Txt>}
+      </View>
       {right}
     </View>
   );
+}
+
+export function Logo({ size }: { size: number }) {
+  return <Image source={require('@/assets/images/logo.png')} accessible={false} style={{ width: size, height: size }} />;
 }
 
 export function Screen({ title, sub, right, footer, children, tab, selection, actions = [] }: Props) {

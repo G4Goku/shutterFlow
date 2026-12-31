@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
   hit: { height: 48, width: 54, alignItems: 'flex-end', justifyContent: 'center' },
   track: { width: 50, height: 30, padding: 3, borderRadius: 15, backgroundColor: colors.edge },
   trackOn: { backgroundColor: colors.primary, alignItems: 'flex-end' },
-  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF' },
+  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.knob },
   knobOn: { backgroundColor: colors.onPrimary },
   check: {
     width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.edge,

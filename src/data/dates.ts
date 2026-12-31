@@ -17,6 +17,18 @@ export function fromIso(iso: string) {
 export const dayOf = (iso: string) => String(Number(iso.slice(8, 10)));
 export const monthOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1] ?? '';
 
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Thursday, 31 Dec */
+export const longDate = (iso: string) => `${DAYS[fromIso(iso).getDay()]}, ${dayOf(iso)} ${monthOf(iso)}`;
+
+/** Today, Tomorrow or In 9 days. For a date from today on. */
+export function whenIs(iso: string, now = today()) {
+  // Rounded, as a day can be 23 or 25 hours long where the clocks change.
+  const days = Math.round((fromIso(iso).getTime() - fromIso(now).getTime()) / 86_400_000);
+  return days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
+}
+
 /** 9 Jan, or 9 Jan 2027 when it is not the current year. */
 export function showDate(iso: string, now = today()) {
   const year = iso.slice(0, 4);

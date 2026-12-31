@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { workTypeSeed } from './seed';
 
+/** The app's first name. Never change it: a new name would open an empty database. */
 export const DB_NAME = 'shutterflow.db';
 
 /** Money is whole rupees. Dates are text like 2027-01-09. Lists are JSON text. */

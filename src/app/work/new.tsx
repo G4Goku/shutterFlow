@@ -241,7 +241,7 @@ function Form({ types, quote }: { types: WorkType[]; quote?: Quote }) {
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
-    flexGrow: 1, flexBasis: '30%', maxWidth: '32%', minHeight: 88, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 18,
+    flexGrow: 1, flexBasis: '30%', maxWidth: '32%', minHeight: 88, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16,
     borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', gap: 8,
   },
   tileOn: { backgroundColor: colors.primary, borderColor: colors.primary },

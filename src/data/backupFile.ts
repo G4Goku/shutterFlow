@@ -10,7 +10,7 @@ import { setLastBackup } from './repository';
 /** Makes the file and opens the share sheet, to keep it in Drive, email or WhatsApp. */
 export async function exportBackup(db: SQLiteDatabase) {
   const text = await makeBackup(db);
-  const file = new File(Paths.cache, `ShutterFlow_backup_${today()}.json`);
+  const file = new File(Paths.cache, `ZF_ADMIN_backup_${today()}.json`);
   file.create({ overwrite: true });
   await file.write(text);
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json' });
