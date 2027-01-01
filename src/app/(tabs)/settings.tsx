@@ -1,22 +1,25 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { attempt, confirm, notify, openForm, reasonOf } from '@/components/FormSheet';
+import { Icon } from '@/components/Icon';
 import { PillButton } from '@/components/PillButton';
 import { AddChip, RemovableChip } from '@/components/RemovableChip';
 import { Logo, Screen, Section } from '@/components/Screen';
-import { countOf } from '@/components/Selection';
+import { countOf, someOf } from '@/components/Selection';
 import { Txt } from '@/components/Txt';
 import { exportBackup, pickBackup } from '@/data/backupFile';
 import { showDate, toIso } from '@/data/dates';
 import { useRows } from '@/data/db';
 import { changeSettingList, deletePerson, updatePerson } from '@/data/repository';
 import { compareBackup, restoreBackup } from '@/data/restore';
-import { PEOPLE, type PersonRow } from '@/data/rows';
+import { PEOPLE, WORK_TYPES, type PersonRow, type WorkTypeRow } from '@/data/rows';
 import { useSettings } from '@/data/useSettings';
+import { colors } from '@/theme/colors';
 
 const worksAndQuotes = (n: { works: number; quotes: number }) => `${countOf(n.works, 'work')} and ${countOf(n.quotes, 'quote')}`;
 const APP = 'What is in the app';
@@ -26,6 +29,7 @@ export default function Settings() {
   const db = useSQLiteContext();
   const { roles, extraFields, lastBackup } = useSettings();
   const people = useRows<PersonRow>(PEOPLE);
+  const types = useRows<WorkTypeRow>(WORK_TYPES);
   const [busy, setBusy] = useState(false);
 
   const addName = (title: string, placeholder: string, key: 'roles' | 'extra_fields') => openForm({
@@ -81,6 +85,14 @@ export default function Settings() {
 
   return (
     <Screen tab title="Settings">
+      <Card style={styles.link} onPress={() => router.push('/types')}>
+        <View style={styles.icon}><Icon name="grid" color="primary" /></View>
+        <View style={styles.half}>
+          <Txt w={700}>Work types</Txt>
+          <Txt size={14} color="muted">{someOf(types.map((type) => type.name))}</Txt>
+        </View>
+        <Icon name="next" size={20} />
+      </Card>
       <Chips title="Crew roles">
         {roles.map((role) => <RemovableChip key={role} label={role} onRemove={() => removeName('roles', role)} />)}
         <AddChip label="+ Role" onPress={() => addName('Add crew role', 'Like Drone', 'roles')} />
@@ -136,6 +148,10 @@ function Chips({ title, children }: { title: string; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   card: { gap: 12 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  icon: {
+    width: 44, height: 44, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   buttons: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },

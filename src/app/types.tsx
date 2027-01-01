@@ -19,6 +19,7 @@ import { rupees, toAmount } from '@/data/totals';
 import type { QuoteEvent, QuoteItem } from '@/quote/types';
 import { colors } from '@/theme/colors';
 
+/** Opened from Settings. */
 export default function Types() {
   const db = useSQLiteContext();
   const types = useRows<WorkTypeRow>(WORK_TYPES).map(toWorkType);
@@ -34,7 +35,7 @@ export default function Types() {
   });
 
   return (
-    <Screen tab title="Work types" right={<PillButton small kind="quiet" label="+ Add type" onPress={add} />}>
+    <Screen title="Work types" right={<PillButton small kind="quiet" label="+ Add type" onPress={add} />}>
       <Txt size={14} color="muted" line={20}>Each type has its own events and items. A new work starts with them.</Txt>
       {types.map((type) => {
         const open = opened === type.id;

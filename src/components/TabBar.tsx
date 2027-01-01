@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
@@ -11,14 +11,21 @@ import { Txt } from './Txt';
 
 const TABS: Record<string, { name: string; icon: IconName }> = {
   index: { name: 'Works', icon: 'home' },
+  calendar: { name: 'Calendar', icon: 'calendar' },
   quotes: { name: 'Quotes', icon: 'doc' },
-  types: { name: 'Types', icon: 'grid' },
   settings: { name: 'Settings', icon: 'sliders' },
 };
-/** Space between the edge of the bar and the tabs. */
-const EDGE = 6;
+const HEIGHT = 64;
+/** How far the round button stands out above the bar. */
+const RAISED = 14;
+/** What the bar covers at the bottom of a tab, without the phone's own bar. */
+export const BAR_SPACE = HEIGHT + RAISED;
+const MARK = 56;
 
-/** Floating bar with the four tabs, and the round + button beside it, like the shutter button of a camera. */
+/**
+ * Bar over the whole width: two tabs, the round + button like the shutter of a camera, two tabs.
+ * All five have the same room, so the names are never squeezed.
+ */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const [typing, setTyping] = useState(false);
   const [width, setWidth] = useState(0);
@@ -41,67 +48,70 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
     if (!event.defaultPrevented) navigateToTab(key);
   };
   const onQuotes = current.name === 'quotes';
-  const tabWidth = width / state.routes.length;
+  const middle = state.routes.length / 2;
+  const room = width / (state.routes.length + 1);
+  const place = state.index < middle ? state.index : state.index + 1;
   return (
-    <View style={[styles.row, { bottom: 20 + insets.bottom }]} pointerEvents="box-none">
-      <View style={styles.bar}>
-        <View
-          style={styles.tabs} accessibilityRole="tablist"
-          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        >
-          {width > 0 && (
-            <Animated.View
-              style={[styles.mark, {
-                width: tabWidth, transform: [{ translateX: tabWidth * state.index }],
-                transitionProperty: 'transform', transitionDuration: still ? 0 : 220,
-              }]}
-            />
-          )}
-          {state.routes.map((route, index) => {
-            const tab = TABS[route.name];
-            const on = index === state.index;
-            return (
-              <Pressable
-                key={route.key} accessibilityRole="tab" accessibilityLabel={tab.name} accessibilityState={{ selected: on }}
-                onPress={() => press(route.key)} style={styles.tab}
-              >
-                <Icon name={tab.icon} size={22} color={on ? 'primary' : 'muted'} />
-                <Txt
-                  size={11} line={15} w={700} color={on ? 'primary' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1}
+    <View
+      style={[styles.bar, { height: HEIGHT + insets.bottom, paddingBottom: insets.bottom }]} accessibilityRole="tablist"
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
+      {width > 0 && (
+        <Animated.View
+          style={[styles.mark, {
+            transform: [{ translateX: room * place + (room - MARK) / 2 }],
+            transitionProperty: 'transform', transitionDuration: still ? 0 : 220,
+          }]}
+        />
+      )}
+      {state.routes.map((route, index) => {
+        const tab = TABS[route.name];
+        const on = index === state.index;
+        return (
+          <Fragment key={route.key}>
+            {index === middle && (
+              <View style={styles.tab}>
+                <Pressable
+                  accessibilityRole="button" accessibilityLabel={onQuotes ? 'New quote' : 'New work'}
+                  onPress={() => router.push(onQuotes ? '/quote/new' : '/work/new')} hitSlop={4}
+                  style={({ pressed }) => [styles.plus, pressed && styles.pressed]}
                 >
-                  {tab.name}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-      <Pressable
-        accessibilityRole="button" accessibilityLabel={onQuotes ? 'New quote' : 'New work'}
-        onPress={() => router.push(onQuotes ? '/quote/new' : '/work/new')}
-        style={({ pressed }) => [styles.plus, pressed && styles.pressed]}
-      >
-        <View style={styles.disc}><Icon name="plus" size={27} stroke={2.2} color="onPrimary" /></View>
-      </Pressable>
+                  <View style={styles.disc}><Icon name="plus" size={28} stroke={2.2} color="onPrimary" /></View>
+                </Pressable>
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="tab" accessibilityLabel={tab.name} accessibilityState={{ selected: on }}
+              onPress={() => press(route.key)} style={styles.tab}
+            >
+              <View style={styles.icon}><Icon name={tab.icon} size={24} color={on ? 'primary' : 'muted'} /></View>
+              <Txt
+                size={12} line={16} w={on ? 700 : 600} color={on ? 'primary' : 'muted'} numberOfLines={1}
+                maxFontSizeMultiplier={1.1}
+              >
+                {tab.name}
+              </Txt>
+            </Pressable>
+          </Fragment>
+        );
+      })}
     </View>
   );
 }
 
-const shadow = { boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)' };
-
 const styles = StyleSheet.create({
-  row: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', gap: 10 },
   bar: {
-    flex: 1, height: 66, padding: EDGE - 1, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1,
-    borderColor: colors.line, ...shadow,
+    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: colors.card,
+    borderTopWidth: 1, borderTopColor: colors.line,
   },
-  tabs: { flex: 1, flexDirection: 'row' },
-  mark: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 14, backgroundColor: colors.soft },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tab: { flex: 1, alignItems: 'center', paddingTop: 7, gap: 3 },
+  icon: { height: 30, justifyContent: 'center' },
+  mark: { position: 'absolute', top: 7, left: 0, width: MARK, height: 30, borderRadius: 15, backgroundColor: colors.soft },
+  // The ring of the background colour cuts the button out of the bar.
   plus: {
-    width: 66, height: 66, padding: 4, borderRadius: 33, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.bg,
-    ...shadow,
+    position: 'absolute', top: -RAISED - 1, width: 68, height: 68, padding: 5, borderRadius: 34, borderWidth: 2,
+    borderColor: colors.primary, backgroundColor: colors.bg, boxShadow: `0 0 0 5px ${colors.bg}`,
   },
   disc: { flex: 1, borderRadius: 27, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.95 }] },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.95 }] },
 });

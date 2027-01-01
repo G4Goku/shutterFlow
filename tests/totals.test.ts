@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isIsoDate, longDate, showDate, whenIs } from '../src/data/dates';
+import { isIsoDate, longDate, monthName, monthNumber, monthStart, showDate, weeksOf, whenIs } from '../src/data/dates';
 import { matches, splitList } from '../src/data/rows';
 import {
   balanceDue, crewAgreed, crewPaid, crewToPay, expensesTotal, nextEvent, paidPart, received, rupees, toAmount, yourShare,
@@ -72,4 +72,24 @@ test('how far away the next event is', () => {
   assert.equal(whenIs('2027-01-09', '2026-12-31'), 'In 9 days');
   assert.equal(whenIs('2027-04-01', '2027-03-01'), 'In 31 days');
   assert.equal(longDate('2026-12-31'), 'Thursday, 31 Dec');
+});
+
+test('the calendar has every day of the month once, in weeks from Sunday', () => {
+  const beside = (iso: string, by: number) => monthStart(monthNumber(iso) + by);
+  assert.deepEqual([beside('2027-01-31', 1), beside('2027-01-31', -1), beside('2027-12-05', 1)], ['2027-02-01', '2026-12-01', '2028-01-01']);
+  assert.equal(monthName('2027-09-01'), 'September');
+  const january = weeksOf('2027-01-01');
+  assert.deepEqual([january.length, january[0][0], january[0][5], january[5][6]], [6, '2026-12-27', '2027-01-01', '2027-02-06']);
+  // February 2026 starts on a Sunday and fills four weeks.
+  assert.deepEqual([weeksOf('2026-02-01').length, weeksOf('2026-02-01')[3][6]], [4, '2026-02-28']);
+  for (let month = 0; month < 120; month++) {
+    const first = beside('2024-01-15', month);
+    const days = weeksOf(first).flat();
+    assert.equal(new Set(days).size, days.length);
+    assert.ok(days.every(isIsoDate));
+    const inMonth = days.filter((day) => day.startsWith(first.slice(0, 7)));
+    assert.equal(inMonth[0], first);
+    assert.equal(beside(inMonth.at(-1)!, 1), beside(first, 1));
+    assert.equal(inMonth.length, Number(inMonth.at(-1)!.slice(8)));
+  }
 });

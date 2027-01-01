@@ -8,10 +8,8 @@ import { colors } from '@/theme/colors';
 
 import { RoundButton } from './PillButton';
 import { SelectActions, SelectHeader, type SelectAction, type Selection } from './Selection';
+import { BAR_SPACE } from './TabBar';
 import { Txt } from './Txt';
-
-/** Room the floating bar needs below the last row. */
-export const BAR_SPACE = 104;
 
 type Props = {
   title: string; sub?: string; right?: ReactNode; footer?: ReactNode; children?: ReactNode;

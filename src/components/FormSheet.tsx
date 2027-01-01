@@ -17,6 +17,7 @@ import { Txt } from './Txt';
  * The bottom sheets of the app, opened from anywhere:
  *   openForm({ title, fields, onSave })     "Add" and "Edit" forms
  *   openMenu(title, actions)                the three-dots menus
+ *   openSheet(title, draw)                  something to read, like a day of the calendar
  *   await confirm({ title, message, yes })  before deleting
  * They are drawn above the screens in the same window, so the keyboard and back button work as usual.
  */
@@ -78,6 +79,15 @@ export const openMenu = (title: string, actions: MenuAction[]) =>
         />
       ))}
     </View>
+  ), true);
+
+/** A sheet to read from. What is in it can call "close". */
+export const openSheet = (title: string, draw: (close: () => void) => ReactNode) =>
+  open((done) => (
+    <ScrollView contentContainerStyle={styles.body}>
+      <SheetTitle title={title} close={done} />
+      {draw(done)}
+    </ScrollView>
   ), true);
 
 export function confirm({ title, message, yes, no = 'Cancel', danger = true }: {

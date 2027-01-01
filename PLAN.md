@@ -69,7 +69,8 @@ src/
   app/
     _layout.tsx *            fonts, database, dark background
     index.tsx *              test screen, replaced in Phase 5
-    (tabs)/                  index, quotes, types, settings
+    (tabs)/                  index, calendar, quotes, settings
+    types.tsx                work types, opened from Settings
     work/new.tsx             two-step form
     work/[id]/               index, edit, payments, crew, crew-edit, items, expenses
     owed/                    clients, crew (who owes what)
@@ -124,10 +125,11 @@ src/
 - **Hero panel:** the main amount of a screen, framed by four gold corners like a viewfinder. The corners close in once when the screen opens, unless the phone is set to reduce motion.
 - **Meter:** a row of ticks under an amount, lit up to `received / budget`.
 - **Logo:** `assets/images/logo.svg` is the source. The icons and `logo.png` are made from it.
-- **Bottom bar:** floating bar, 20 from the edges, 66 high. Four tabs with icon and name: Works, Quotes, Types, Settings. A `soft` mark slides to the selected tab. A round 66 px `+` button, drawn like a shutter button, sits to its right and starts a new work, or a new quote when the Quotes tab is open.
+- **Bottom bar:** over the whole width, 64 high plus the phone's own bar. Five equal places: Works, Calendar, the `+` button, Quotes, Settings. Icons are 24, names 12. A `soft` mark slides behind the icon of the selected tab. The round 68 px `+` button, drawn like a shutter button, stands 14 above the bar and starts a new work, or a new quote when the Quotes tab is open. Keep it at four tabs: a screen that is not opened every day goes into Settings.
 - **Paid ring:** 24 ticks around the work type icon, like a lens dial. The lit part is `received / budget`, capped at 1. All are lit only when it is paid in full.
 - **Form sheet:** one reusable bottom sheet with a title, up to three fields, an error line and Save. Every "Add" button uses it.
 - **Scrolling Works and Quotes:** the title and search stay at the top. On Works the totals and next event shrink and fade as the list goes up, and the filters stop under the search box. Scrolling back to the top, or tapping the open tab again, brings them back. With reduced motion they only fade.
+- **Calendar:** one month fills the screen, weeks from Sunday. Today has a gold circle. An event is a label with the client's name: gold when it is still to come, `soft` when it is done or the work is finished. "+2" when a day has no room for all.
 - **Selecting rows:** press and hold a row, then tap others. "3 selected" covers the title, and the actions take the place of the footer or bottom bar. The back button stops selecting. Search and filters are dimmed and locked meanwhile, so only rows in the list can be selected.
 
 In code, use the colours from `src/theme/colors.ts` and the font names `Manrope_500Medium`, `Manrope_600SemiBold`, `Manrope_700Bold` and `Manrope_800ExtraBold`. Set the font name on each text style instead of `fontWeight`.
@@ -330,6 +332,14 @@ The PDF, download and share code is already in the starter. This phase builds th
 
 **Done when:** restoring an old file into an app with new works shows both, and restoring it again says there is nothing to add.
 
+### Phase 16: Calendar
+- [x] Calendar tab with a month at a time. Swipe or use the arrows, and go back to this month with one tap
+- [x] Every event of every work is on its date, with the client's name
+- [x] Tap a day for its events, and tap one to open the work
+- [x] The tab opens on the month of today. Fast taps on the arrows all count, as the month is kept apart from what slides
+
+**Done when:** an event added to a work shows on its day straight away, and turns `soft` when it is marked done.
+
 ## 7. Build an installable app
 
 Expo builds it in the cloud, so Android Studio is not needed. You need a free Expo account.
@@ -350,7 +360,7 @@ The phases include these, but the screens do not show them:
 - Edit and delete for works, installments, people and items
 - Marking a work as finished
 - Payment method on an installment
-- Crew lines for each event in the Types tab
+- Crew lines for each event in Work types
 - Copy and delete for quotes
 - Export and restore buttons in Settings
 

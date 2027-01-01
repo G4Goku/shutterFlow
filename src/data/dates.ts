@@ -22,6 +22,26 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 /** Thursday, 31 Dec */
 export const longDate = (iso: string) => `${DAYS[fromIso(iso).getDay()]}, ${dayOf(iso)} ${monthOf(iso)}`;
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+];
+export const monthName = (iso: string) => MONTH_NAMES[fromIso(iso).getMonth()];
+export const WEEK = DAYS.map((name) => name.slice(0, 3));
+
+/** Every month has a number, and the next one is 1 more. */
+export const monthNumber = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+export const monthStart = (number: number) => toIso(new Date(Math.floor(number / 12), number % 12, 1, 12));
+
+/** The weeks of a month, Sunday first. The first and last can have days of the months beside it. */
+export function weeksOf(first: string) {
+  const date = fromIso(first);
+  const [year, month] = [date.getFullYear(), date.getMonth()];
+  const before = date.getDay();
+  const count = Math.ceil((before + new Date(year, month + 1, 0).getDate()) / 7);
+  return Array.from({ length: count }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => toIso(new Date(year, month, 1 - before + week * 7 + day, 12))));
+}
+
 /** Today, Tomorrow or In 9 days. For a date from today on. */
 export function whenIs(iso: string, now = today()) {
   // Rounded, as a day can be 23 or 25 hours long where the clocks change.

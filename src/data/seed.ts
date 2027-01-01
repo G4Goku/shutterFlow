@@ -2,7 +2,7 @@ import type { QuoteEvent, QuoteItem } from '@/quote/types';
 
 const event = (name: string): QuoteEvent => ({
   name,
-  price: 0, // set your real prices in the Types tab
+  price: 0, // set your real prices in Settings, Work types
   crewLines: ['One Traditional Photographer'],
   isOn: true,
 });

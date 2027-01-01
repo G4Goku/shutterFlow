@@ -83,6 +83,11 @@ export const OPEN_EVENTS = `
 SELECT e.*, w.client FROM events e JOIN works w ON w.id = e.work_id
 WHERE e.is_done = 0 AND w.is_finished = 0 ORDER BY e.date, e.rowid`;
 
+/** Every event with what the calendar shows of its work. */
+export type DatedEvent = OpenEvent & Pick<WorkRow, 'icon_key' | 'is_finished'>;
+export const DATED_EVENTS = `
+SELECT e.*, w.client, w.icon_key, w.is_finished FROM events e JOIN works w ON w.id = e.work_id ORDER BY e.date, e.rowid`;
+
 export const toWorkType = (row: WorkTypeRow): WorkType => ({
   id: row.id, name: row.name, iconKey: row.icon_key,
   events: JSON.parse(row.events), items: JSON.parse(row.items), quoteItems: JSON.parse(row.quote_items),

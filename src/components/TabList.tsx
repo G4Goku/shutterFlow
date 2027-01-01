@@ -8,8 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme/colors';
 
-import { BAR_SPACE, TabTitle } from './Screen';
+import { TabTitle } from './Screen';
 import { SelectActions, SelectHeader, type SelectAction, type Selection } from './Selection';
+import { BAR_SPACE } from './TabBar';
 
 type Props<T> = {
   title: string; sub?: string; right?: ReactNode; rows: T[]; draw: (row: T) => ReactElement; empty: ReactElement;

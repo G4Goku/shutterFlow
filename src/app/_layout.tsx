@@ -9,6 +9,7 @@ import { SplashScreen, Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SheetHost } from '@/components/FormSheet';
 import { DB_NAME, openStorage } from '@/data/db';
@@ -31,9 +32,11 @@ export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DB_NAME} onInit={openStorage} options={{ enableChangeListener: true }}>
       <StatusBar style="light" />
-      <SheetHost>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-      </SheetHost>
+      <GestureHandlerRootView>
+        <SheetHost>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        </SheetHost>
+      </GestureHandlerRootView>
       <HideSplash />
     </SQLiteProvider>
   );
