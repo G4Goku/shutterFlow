@@ -19,7 +19,8 @@ This plan replaces the Flutter plan.
 | Storage | SQLite on the phone (`expo-sqlite`) |
 | Money | Whole rupees, stored as integers |
 | Totals | Always calculated, never saved |
-| Crew pay | Separate pay for each event. A person's total is the sum of the events they worked |
+| Crew pay | Separate pay for each event and each item to deliver. A person's total is the sum of both |
+| People who only deliver | Added to a work like anyone else, with items like the album switched on in place of events. One person can do both, with more than one role |
 | Quote PDF | Made on the phone from your real template. Download and share |
 | Backup | Included, Phase 9 |
 | Date already booked | A message under the date. It can still be saved |
@@ -125,6 +126,7 @@ src/
 - **Bottom bar:** floating bar, 20 from the edges, 66 high. Four tabs with icon and name: Works, Quotes, Types, Settings. A `soft` mark slides to the selected tab. A round 66 px `+` button, drawn like a shutter button, sits to its right and starts a new work, or a new quote when the Quotes tab is open.
 - **Paid ring:** 24 ticks around the work type icon, like a lens dial. The lit part is `received / budget`, capped at 1. All are lit only when it is paid in full.
 - **Form sheet:** one reusable bottom sheet with a title, up to three fields, an error line and Save. Every "Add" button uses it.
+- **Scrolling Works and Quotes:** the title and search stay at the top. On Works the totals and next event shrink and fade as the list goes up, and the filters stop under the search box. Scrolling back to the top, or tapping the open tab again, brings them back. With reduced motion they only fade.
 - **Selecting rows:** press and hold a row, then tap others. "3 selected" covers the title, and the actions take the place of the footer or bottom bar. The back button stops selecting. Search and filters are dimmed and locked meanwhile, so only rows in the list can be selected.
 
 In code, use the colours from `src/theme/colors.ts` and the font names `Manrope_500Medium`, `Manrope_600SemiBold`, `Manrope_700Bold` and `Manrope_800ExtraBold`. Set the font name on each text style instead of `fontWeight`.
@@ -143,16 +145,17 @@ The tables are in `src/data/db.ts`. Ids come from `Crypto.randomUUID()` in `expo
 | `people` | Name, phone, role |
 | `crew_work` | Work, person, role. One entry per person per work |
 | `crew_events` | Which events that person worked, and the pay for each |
+| `crew_items` | Which items that person is responsible for, and the pay for each. 0 means it is part of their other pay |
 | `payouts` | Each payment to a person for a work |
 | `items` | Work, name, promised date, delivered date |
 | `quotes` | Client, type, events, items, note, discount, status, linked work |
 | `settings` | Crew roles, extra fields, last backup date |
 
 - Deleting a work also deletes its events, payments, expenses, crew entries, payouts and items. People stay, and its quote stays without the link.
-- Deleting an event also removes its crew pay. If anyone is assigned to it, ask first and show who.
+- Deleting an event or item also removes its crew pay. If anyone is assigned to it, ask first and show who.
 - Works and quotes keep their own copy of names and prices, so changing a type later never alters old ones.
 - Always pass values as `?` parameters. Never join text into SQL.
-- To change a table later, add a `version < 4` step in `openStorage`. Never edit the earlier versions once real data exists.
+- To change a table later, add a `version < 5` step in `openStorage`. Never edit the earlier versions once real data exists.
 
 Screens read with one hook and update by themselves when data changes:
 
@@ -166,7 +169,7 @@ const works = useRows<WorkRow>('SELECT * FROM works ORDER BY created_at DESC');
 |---|---|
 | Received | sum of the work's payments |
 | Balance due | budget minus received, never below 0 |
-| Crew agreed | pay for every event worked, added up |
+| Crew agreed | pay for every event worked and every item delivered, added up |
 | Crew paid | sum of all payouts |
 | Crew to pay | for each person, agreed minus paid, never below 0, then added up |
 | Expenses | sum of the work's other expenses |
@@ -290,7 +293,7 @@ The PDF, download and share code is already in the starter. This phase builds th
 - [x] Say so when a picked event date already has an event of another work, and still allow it
 - [x] Search works (client, phone, type, event, place) and quotes (client, phone, type, event, status)
 - [x] Tap "Clients owe you" or "You owe crew" on Home for the breakdown, with Record payment, Settle and Settle everything
-- [x] Settle all in People worked, Settle balance in Budget and payments
+- [x] Settle all in People, Settle balance in Budget and payments
 - [x] Select many: works, quotes, events, items, people, installments and expenses
 
 **Done when:** after Settle everything on both breakdown screens, Home shows ₹0 for both, and each settled payment can be edited or deleted.
@@ -303,6 +306,20 @@ The PDF, download and share code is already in the starter. This phase builds th
 - [x] Settings: the installed version
 
 **Done when:** version 1.2.0 installs over 1.1.0, shows the new icon and name, and every work is still there.
+
+### Phase 13: People who deliver items
+- [x] Add a person to a work for events, for items, or for both, with pay for each
+- [x] More than one role for a person, and "+ Role" and "+ Item" on the same screen
+- [x] Pay for items counts in every total, Settle, your share and the backup file
+- [x] Items show who is responsible. Deleting an item says whose pay goes with it
+
+**Done when:** an album designer with no event and ₹8,000 for the album shows ₹8,000 left in People and in You owe crew.
+
+### Phase 14: Scrolling on Works
+- [x] Title and search stay, totals and next event fold away and come back
+- [x] Tap the open tab again to go back to the top
+
+**Done when:** with one work or many, the cards never stop half hidden on the phone.
 
 ## 7. Build an installable app
 

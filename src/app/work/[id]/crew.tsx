@@ -4,12 +4,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { attempt, confirm, openForm } from '@/components/FormSheet';
+import { ItemPayLine } from '@/components/ItemPayLine';
 import { PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { countOf, SelectMark, someOf, useSelection, type SelectAction } from '@/components/Selection';
 import { PAYOUT_FIELDS, recordPayout, settlePeople } from '@/components/settle';
 import { Txt } from '@/components/Txt';
-import { CREW_EVENTS_FOR_WORK, CREW_PAY_FOR_WORK, leftToPay, type CrewEventPay, type CrewPay } from '@/data/crewPay';
+import {
+  CREW_EVENTS_FOR_WORK, CREW_ITEMS_FOR_WORK, CREW_PAY_FOR_WORK, leftToPay, type CrewEventPay, type CrewItemPay, type CrewPay,
+} from '@/data/crewPay';
 import { showDate } from '@/data/dates';
 import { useLoadedRows, useRows } from '@/data/db';
 import { deletePayout, deleteRows, updatePayout } from '@/data/repository';
@@ -23,9 +26,10 @@ export default function Crew() {
   const { id, work } = useWork();
   const crew = useLoadedRows<CrewPay>(CREW_PAY_FOR_WORK, [id]);
   const lines = useRows<CrewEventPay>(CREW_EVENTS_FOR_WORK, [id]);
+  const items = useRows<CrewItemPay>(CREW_ITEMS_FOR_WORK, [id]);
   const payouts = useRows<PayoutRow>(PAYOUTS_FOR_WORK, [id]);
   const selection = useSelection((crew ?? []).map((person) => person.id));
-  if (!work || !crew) return <Screen title="People worked" />;
+  if (!work || !crew) return <Screen title="People" />;
 
   const edit = (crewId?: string) =>
     router.push({ pathname: '/work/[id]/crew-edit', params: crewId ? { id, crew: crewId } : { id } });
@@ -50,8 +54,8 @@ export default function Crew() {
     const yes = await confirm({
       title: `Remove ${countOf(picked.length, 'person', 'people')} from this work?`,
       message: `${someOf(picked.map((person) => person.name))}. `
-        + (paid ? `Their events, pay and the ${rupees(paid)} already paid are deleted from this work.`
-          : 'Their events and pay are deleted from this work.'),
+        + (paid ? `What they do here, their pay and the ${rupees(paid)} already paid are deleted from this work.`
+          : 'What they do here and their pay are deleted from this work.'),
       yes: 'Remove',
     });
     if (yes) attempt(deleteRows(db, 'crew_work', picked.map((person) => person.id)));
@@ -64,7 +68,7 @@ export default function Crew() {
 
   return (
     <Screen
-      title="People worked" sub={work.client}
+      title="People" sub={work.client}
       footer={<PillButton icon="plus" label="Add person" onPress={() => edit()} />}
       selection={selection} actions={actions}
     >
@@ -86,7 +90,7 @@ export default function Crew() {
         return (
           <Card key={person.id} {...(selection.active && row)}>
             <View style={[styles.person, selection.active && styles.still]}>
-              <Pressable accessibilityRole="button" accessibilityHint="Edit events and pay" style={styles.head} {...row}>
+              <Pressable accessibilityRole="button" accessibilityHint="Edit their work and pay" style={styles.head} {...row}>
                 <SelectMark selection={selection} id={person.id} />
                 {!selection.active && (
                   <View style={styles.initial}>
@@ -98,8 +102,12 @@ export default function Crew() {
                   <Txt size={14} color="muted">{person.role}</Txt>
                 </View>
                 <View style={styles.right}>
-                  <Txt w={700} color={left ? 'due' : 'ok'}>{left ? `${rupees(left)} left` : 'Paid'}</Txt>
-                  <Txt size={13} color="muted">{rupees(person.paid)} of {rupees(person.agreed)}</Txt>
+                  {person.agreed + person.paid > 0 ? (
+                    <>
+                      <Txt w={700} color={left ? 'due' : 'ok'}>{left ? `${rupees(left)} left` : 'Paid'}</Txt>
+                      <Txt size={13} color="muted">{rupees(person.paid)} of {rupees(person.agreed)}</Txt>
+                    </>
+                  ) : <Txt size={14} color="muted">No pay</Txt>}
                 </View>
               </Pressable>
               <View style={styles.lines}>
@@ -108,6 +116,9 @@ export default function Crew() {
                     <Txt size={15} color="muted" style={styles.shrink}>{line.name}</Txt>
                     <Txt size={15} w={700}>{rupees(line.pay)}</Txt>
                   </View>
+                ))}
+                {items.filter((item) => item.crew_work_id === person.id).map((item) => (
+                  <ItemPayLine key={item.item_id} item={item} />
                 ))}
               </View>
               {paid.length > 0 && (
@@ -126,10 +137,10 @@ export default function Crew() {
                 </View>
               )}
               <View style={styles.buttons}>
-                <PillButton small kind="outline" label="Edit events" style={styles.fill} onPress={() => edit(person.id)} />
+                <PillButton small kind="outline" label="Edit" style={styles.grow} onPress={() => edit(person.id)} />
                 {left > 0 && (
                   <PillButton
-                    small kind="quiet" label="Record payment" style={styles.fill} onPress={() => recordPayout(db, person, left)}
+                    small kind="quiet" label="Record payment" style={styles.grow} onPress={() => recordPayout(db, person, left)}
                   />
                 )}
               </View>
@@ -161,6 +172,7 @@ const styles = StyleSheet.create({
     width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center',
   },
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   right: { alignItems: 'flex-end' },
   lines: { paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 2 },

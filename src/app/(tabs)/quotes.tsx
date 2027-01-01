@@ -83,9 +83,9 @@ export default function Quotes() {
           {quotes.length > 0 && ' Press and hold a quote to select more than one.'}
         </Txt>
       }
-    >
-      {all.length > 0 && <SearchField label="Search quotes" value={search} onChange={setSearch} />}
-    </TabList>
+      search={all.length > 0 && <SearchField label="Search quotes" value={search} onChange={setSearch} />}
+      searchText={search}
+    />
   );
 }
 

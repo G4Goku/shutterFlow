@@ -8,8 +8,9 @@ import { Screen } from '@/components/Screen';
 import { countOf, SelectMark, someOf, useSelection, type SelectAction } from '@/components/Selection';
 import { CheckMark } from '@/components/Toggle';
 import { Txt } from '@/components/Txt';
-import { showDate } from '@/data/dates';
-import { useLoadedRows } from '@/data/db';
+import { CREW_ITEMS_FOR_WORK, type CrewItemPay } from '@/data/crewPay';
+import { deliveryNote } from '@/data/dates';
+import { useLoadedRows, useRows } from '@/data/db';
 import { addItem, deleteItem, deleteRows, setItemsDelivered, updateItem } from '@/data/repository';
 import { ITEMS_FOR_WORK, type ItemRow } from '@/data/rows';
 import { useWork } from '@/data/useWork';
@@ -20,24 +21,30 @@ const FIELDS: FormField[] = [
   { key: 'date', label: 'Promised by', kind: 'date', optional: true },
 ];
 
-const note = (item: ItemRow) => {
-  if (item.delivered_on) return `Delivered ${showDate(item.delivered_on)}`;
-  return item.promised_on ? `Promised by ${showDate(item.promised_on)}` : 'No promised date';
-};
-
 export default function Items() {
   const db = useSQLiteContext();
   const { id, work } = useWork();
   const items = useLoadedRows<ItemRow>(ITEMS_FOR_WORK, [id]);
+  const crew = useRows<CrewItemPay>(CREW_ITEMS_FOR_WORK, [id]);
   const selection = useSelection((items ?? []).map((item) => item.id));
   if (!work || !items) return <Screen title="Items to deliver" />;
+
+  const peopleOf = (list: ItemRow[]) =>
+    [...new Set(crew.filter((line) => list.some((item) => item.id === line.item_id)).map((line) => line.person))];
+  const note = (item: ItemRow) => [...peopleOf([item]), deliveryNote(item)].join(', ');
 
   const add = () => openForm({
     title: 'Add item', fields: FIELDS,
     onSave: (values) => addItem(db, id, { name: values.name, promised_on: values.date || null }),
   });
   const remove = async (item: ItemRow) => {
-    if (await confirm({ title: `Delete ${item.name}?`, yes: 'Delete' })) attempt(deleteItem(db, item.id));
+    const people = peopleOf([item]);
+    const yes = await confirm({
+      title: `Delete ${item.name}?`,
+      message: people.length > 0 ? `${someOf(people)} delivers it. The pay for this item is removed too.` : undefined,
+      yes: 'Delete',
+    });
+    if (yes) attempt(deleteItem(db, item.id));
   };
   const edit = (item: ItemRow) => openForm({
     title: 'Edit item', fields: FIELDS, initial: { name: item.name, date: item.promised_on ?? '' },
@@ -51,8 +58,12 @@ export default function Items() {
     selection.clear();
   };
   const removePicked = async () => {
+    const people = peopleOf(picked);
     const yes = await confirm({
-      title: `Delete ${countOf(picked.length, 'item')}?`, message: `${someOf(picked.map((item) => item.name))}.`, yes: 'Delete',
+      title: `Delete ${countOf(picked.length, 'item')}?`,
+      message: `${someOf(picked.map((item) => item.name))}.`
+        + (people.length > 0 ? ` Given to ${someOf(people)}. The pay for these items is removed too.` : ''),
+      yes: 'Delete',
     });
     if (yes) attempt(deleteRows(db, 'items', picked.map((item) => item.id)));
   };

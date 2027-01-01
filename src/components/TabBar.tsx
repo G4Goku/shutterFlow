@@ -19,7 +19,7 @@ const TABS: Record<string, { name: string; icon: IconName }> = {
 const EDGE = 6;
 
 /** Floating bar with the four tabs, and the round + button beside it, like the shutter button of a camera. */
-export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabBarProps) {
+export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const [typing, setTyping] = useState(false);
   const [width, setWidth] = useState(0);
   const still = useReducedMotion();
@@ -35,6 +35,11 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
   const hidden = StyleSheet.flatten(descriptors[current.key].options.tabBarStyle)?.display === 'none';
   if (typing || hidden) return null;
 
+  // The tab that is open already hears the press too, and goes back to its top (see TabList).
+  const press = (key: string) => {
+    const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
+    if (!event.defaultPrevented) navigateToTab(key);
+  };
   const onQuotes = current.name === 'quotes';
   const tabWidth = width / state.routes.length;
   return (
@@ -58,7 +63,7 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
             return (
               <Pressable
                 key={route.key} accessibilityRole="tab" accessibilityLabel={tab.name} accessibilityState={{ selected: on }}
-                onPress={() => navigateToTab(route.key)} style={styles.tab}
+                onPress={() => press(route.key)} style={styles.tab}
               >
                 <Icon name={tab.icon} size={22} color={on ? 'primary' : 'muted'} />
                 <Txt

@@ -4,10 +4,10 @@ import { isIsoDate } from './dates';
 import { write } from './repository';
 
 /** Raise this when a table changes, and teach readBackup to accept the older files. */
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 /** Tables that older backup files do not have yet, with the version that added them. */
-const ADDED_IN: Record<string, number> = { expenses: 2 };
+const ADDED_IN: Record<string, number> = { expenses: 2, crew_items: 3 };
 
 type Kind =
   | 'text' | 'text?' | 'int' | 'flag' | 'date' | 'date?' | 'json'
@@ -34,6 +34,7 @@ const TABLES: Record<string, Record<string, Kind>> = {
   crew_events: { crew_work_id: 'text', event_id: 'text', pay: 'int' },
   payouts: { id: 'text', crew_work_id: 'text', amount: 'int', date: 'date' },
   items: { id: 'text', work_id: 'text', name: 'text', promised_on: 'date?', delivered_on: 'date?' },
+  crew_items: { crew_work_id: 'text', item_id: 'text', pay: 'int' },
   quotes: {
     id: 'text', type_id: 'text', type_name: 'text', icon_key: 'text', client: 'text', phone: 'text?',
     pdf_heading: 'text', events: 'quoteEvents', items: 'quoteItems', note: 'text', discount: 'int',
@@ -46,6 +47,7 @@ const LINKS: [table: string, column: string, parent: string][] = [
   ['events', 'work_id', 'works'], ['payments', 'work_id', 'works'], ['expenses', 'work_id', 'works'], ['items', 'work_id', 'works'],
   ['crew_work', 'work_id', 'works'], ['crew_work', 'person_id', 'people'],
   ['crew_events', 'crew_work_id', 'crew_work'], ['crew_events', 'event_id', 'events'],
+  ['crew_items', 'crew_work_id', 'crew_work'], ['crew_items', 'item_id', 'items'],
   ['payouts', 'crew_work_id', 'crew_work'], ['quotes', 'work_id', 'works'],
 ];
 
@@ -116,6 +118,7 @@ export function readBackup(text: string): Backup {
         copy[column] = row[column] as Row[string];
       }
       const id = table === 'crew_events' ? `${copy.crew_work_id} ${copy.event_id}`
+        : table === 'crew_items' ? `${copy.crew_work_id} ${copy.item_id}`
         : table === 'settings' ? copy.key : copy.id;
       if (seen.has(id)) throw broken(`${table} is repeated`);
       seen.add(id);

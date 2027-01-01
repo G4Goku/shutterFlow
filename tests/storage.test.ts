@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { makeBackup, readBackup, restoreBackup } from '../src/data/backup';
-import { ALL_CREW_EVENTS, CREW_OWED, CREW_PAY_FOR_WORK, leftToPay } from '../src/data/crewPay';
-import { openStorage, SCHEMA_V1, SCHEMA_V2 } from '../src/data/db';
+import {
+  ALL_CREW_EVENTS, ALL_CREW_ITEMS, CREW_ITEMS_FOR_WORK, CREW_OWED, CREW_PAY_FOR_WORK, leftToPay,
+} from '../src/data/crewPay';
+import { openStorage, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from '../src/data/db';
 import * as repo from '../src/data/repository';
 import * as rows from '../src/data/rows';
 import { balanceDue, bookedOn } from '../src/data/totals';
@@ -71,7 +73,7 @@ test('money on a work: 45,000 due, and a person with 4,000 and 5,000 paid 3,000 
   await repo.addPayment(db, workId, { name: 'Advance', amount: 40000, date: '2026-12-01', method: 'UPI' });
   await repo.addPayment(db, workId, { name: 'Second', amount: 35000, date: '2026-12-19', method: 'Cash' });
   const pay = [{ eventId: saveTheDate, pay: 4000 }, { eventId: eve, pay: 5000 }];
-  const crewId = await repo.addCrew(db, workId, { name: 'Sajan', phone: '', role: 'Video', pay });
+  const crewId = await repo.addCrew(db, workId, { name: 'Sajan', phone: '', role: 'Video', pay, items: [] });
   await repo.addPayout(db, crewId, 3000, '2026-12-20');
 
   const work = await summary(db, workId);
@@ -82,7 +84,7 @@ test('money on a work: 45,000 due, and a person with 4,000 and 5,000 paid 3,000 
   await assert.rejects(repo.addPayout(db, crewId, 6001, '2026-12-21'), /more than what is left/);
   await assert.rejects(repo.addPayout(db, crewId, 0, '2026-12-21'), /above 0/);
   await assert.rejects(
-    repo.updateCrew(db, crewId, { role: 'Assistant', pay: [{ eventId: eve, pay: 2999 }] }), /already paid/);
+    repo.updateCrew(db, crewId, { role: 'Assistant', pay: [{ eventId: eve, pay: 2999 }], items: [] }), /already paid/);
   const [person] = await db.getAllAsync(CREW_PAY_FOR_WORK, workId);
   assert.deepEqual([person.role, person.agreed, person.paid], ['Video', 9000, 3000], 'a refused edit changes nothing');
 
@@ -93,7 +95,7 @@ test('money on a work: 45,000 due, and a person with 4,000 and 5,000 paid 3,000 
 test('a saved person is used again, once in each work', async () => {
   const db = await fresh();
   const { workId, eve } = await wedding(db);
-  const crew = { name: 'Sajan', phone: '99', role: 'Video', pay: [{ eventId: eve, pay: 1 }] };
+  const crew = { name: 'Sajan', phone: '99', role: 'Video', pay: [{ eventId: eve, pay: 1 }], items: [] };
   await repo.addCrew(db, workId, crew);
   await assert.rejects(repo.addCrew(db, workId, { ...crew, name: ' sajan' }), /already added/);
   const other = await wedding(db);
@@ -119,7 +121,7 @@ test('deleting an event removes its crew pay, deleting a work keeps people and t
   assert.deepEqual([saved.client, saved.status, saved.work_id], ['Anu R', 'accepted', workId]);
 
   const crewId = await repo.addCrew(db, workId,
-    { name: 'Sajan', phone: '', role: 'Video', pay: [{ eventId: eve, pay: 5000 }, { eventId: saveTheDate, pay: 4000 }] });
+    { name: 'Sajan', phone: '', role: 'Video', pay: [{ eventId: eve, pay: 5000 }, { eventId: saveTheDate, pay: 4000 }], items: [] });
   await repo.addPayout(db, crewId, 1000, '2026-12-20');
   assert.deepEqual(await repo.peopleOnEvent(db, eve), ['Sajan']);
   await repo.deleteEvent(db, eve);
@@ -143,13 +145,13 @@ test('writes started together do not get in each other\'s way', async () => {
     repo.changeSettingList(db, 'roles', (l) => [...l, 'Editor']),
   ]);
   const row = await db.getFirstAsync(`SELECT value FROM settings WHERE key = 'roles'`);
-  assert.deepEqual(JSON.parse(row.value), ['Second camera', 'Video', 'Assistant', 'Drone', 'Editor']);
+  assert.deepEqual(JSON.parse(row.value), ['Second camera', 'Video', 'Assistant', 'Album design', 'Photo editing', 'Video editing', 'Drone', 'Editor']);
 });
 
 test('backup: everything comes back on a new phone, and a broken file changes nothing', async () => {
   const old = await fresh();
   const { workId, eve } = await wedding(old);
-  const crewId = await repo.addCrew(old, workId, { name: 'Sajan', phone: '', role: 'Video', pay: [{ eventId: eve, pay: 5000 }] });
+  const crewId = await repo.addCrew(old, workId, { name: 'Sajan', phone: '', role: 'Video', pay: [{ eventId: eve, pay: 5000 }], items: [] });
   await repo.addPayout(old, crewId, 1000, '2026-12-20');
   await repo.addPayment(old, workId, { name: 'Advance', amount: 40000, date: '2026-12-01', method: 'UPI' });
   await repo.addExpense(old, workId, { category: 'Travel', note: ' Petrol ', amount: 2500, date: '2026-12-12' });
@@ -212,7 +214,7 @@ async function twoWorks(db: any) {
   await repo.updateWork(db, second.workId, { client: 'Neha', phone: '98470', budget: 50000, notes: '', extraValues: {} });
   await repo.addPayment(db, first.workId, { name: 'Advance', amount: 40000, date: '2026-12-01', method: 'UPI' });
   const add = (work: typeof first, name: string, pay: number) =>
-    repo.addCrew(db, work.workId, { name, phone: '', role: 'Video', pay: [{ eventId: work.eve, pay }] });
+    repo.addCrew(db, work.workId, { name, phone: '', role: 'Video', pay: [{ eventId: work.eve, pay }], items: [] });
   const sajan = await add(first, 'Sajan', 9000);
   const sajanToo = await add(second, 'Sajan', 4000);
   const riya = await add(second, 'Riya', 5000);
@@ -340,4 +342,69 @@ test('works carry the names and places of their events for the search', async ()
   const { event_text: text } = await summary(db, workId);
   assert.ok(rows.matches(text, 'aluva') && rows.matches(text, 'fort save'));
   assert.ok(!rows.matches(text, 'munnar'));
+});
+
+test('people at events, people who only deliver, and people who do both', async () => {
+  const db = await fresh();
+  const { workId, eve } = await wedding(db);
+  const [album, film] = (await db.getAllAsync(rows.ITEMS_FOR_WORK, workId)).map((item: any) => item.id);
+  const add = (name: string, role: string, pay: any[], items: any[]) => repo.addCrew(db, workId, { name, phone: '', role, pay, items });
+  await add('Ravi', 'Camera', [{ eventId: eve, pay: 5000 }], []);
+  const meera = await add('Meera', 'Album design', [], [{ itemId: album, pay: 8000 }]);
+  const sajan = await add('Sajan', 'Video, Video editing', [{ eventId: eve, pay: 6000 }], [{ itemId: film, pay: 7000 }, { itemId: album, pay: 0 }]);
+  await assert.rejects(add('Nobody', 'Camera', [], []), /event they work or an item/);
+
+  const agreed = async () => Object.fromEntries((await db.getAllAsync(CREW_PAY_FOR_WORK, workId)).map((row: any) => [row.name, row.agreed]));
+  assert.deepEqual(await agreed(), { Meera: 8000, Ravi: 5000, Sajan: 13000 });
+  assert.deepEqual(await homeTotals(db), { clients: 120000, crew: 26000 });
+  assert.equal((await db.getAllAsync(CREW_OWED)).reduce((sum: number, row: any) => sum + leftToPay(row), 0), 26000);
+  assert.deepEqual((await db.getAllAsync(CREW_ITEMS_FOR_WORK, workId)).map((row: any) => [row.name, row.person, row.pay]),
+    [['Wedding album', 'Meera', 8000], ['Wedding album', 'Sajan', 0], ['Wedding film', 'Sajan', 7000]]);
+
+  // Part payments and settling take in the pay for items.
+  await assert.rejects(repo.addPayout(db, meera, 8001, '2027-01-02'), /more than what is left/);
+  await repo.addPayout(db, meera, 3000, '2027-01-02');
+  await assert.rejects(repo.updateCrew(db, meera, { role: 'Album design', pay: [], items: [{ itemId: album, pay: 2000 }] }), /already paid/);
+  assert.deepEqual(await agreed(), { Meera: 8000, Ravi: 5000, Sajan: 13000 });
+  await repo.settleCrew(db, [meera, sajan], '2027-01-03');
+  assert.deepEqual(await homeTotals(db), { clients: 120000, crew: 5000 });
+
+  // A backup brings them back. One without them must be from before they existed.
+  const text = await makeBackup(db);
+  const phone = await fresh();
+  await restoreBackup(phone, readBackup(text));
+  assert.deepEqual(await phone.getAllAsync(ALL_CREW_ITEMS), await db.getAllAsync(ALL_CREW_ITEMS));
+  const without = (version: number) => {
+    const data = JSON.parse(text);
+    delete data.tables.crew_items;
+    return JSON.stringify({ ...data, version });
+  };
+  assert.throws(() => readBackup(without(3)), /crew_items is missing/);
+  await restoreBackup(phone, readBackup(without(2)));
+  assert.equal(await count(phone, 'crew_items'), 0);
+  assert.equal(await count(phone, 'crew_work'), 3);
+
+  await repo.deleteItem(db, film);
+  assert.deepEqual(await agreed(), { Meera: 8000, Ravi: 5000, Sajan: 6000 });
+  assert.equal(await count(db, 'crew_work'), 3);
+  await repo.deleteWork(db, workId);
+  assert.equal(await count(db, 'crew_items'), 0);
+});
+
+test('updating version 3 keeps the crew and the roles, and adds the delivery roles once', async () => {
+  const db = openPhone();
+  await db.execAsync(`${SCHEMA_V1} ${SCHEMA_V2} ${SCHEMA_V3} PRAGMA user_version = 3; PRAGMA foreign_keys = ON;
+    INSERT INTO settings VALUES ('roles', '["Camera", "video editing"]');`);
+  const { workId, eve } = await wedding(db);
+  await db.execAsync(`INSERT INTO people VALUES ('p', 'Ravi', NULL, 'Camera'); INSERT INTO crew_work VALUES ('c', '${workId}', 'p', 'Camera');
+    INSERT INTO crew_events VALUES ('c', '${eve}', 5000);`);
+  await openStorage(db);
+  await openStorage(db);
+  const roles = await db.getFirstAsync(`SELECT value FROM settings WHERE key = 'roles'`);
+  assert.deepEqual(JSON.parse(roles.value), ['Camera', 'video editing', 'Album design', 'Photo editing']);
+  const [ravi] = await db.getAllAsync(CREW_PAY_FOR_WORK, workId);
+  assert.deepEqual([ravi.role, ravi.agreed, ravi.paid], ['Camera', 5000, 0]);
+  assert.deepEqual(rows.rolesOf('Video, Album design', []), ['Video', 'Album design']);
+  assert.deepEqual(rows.rolesOf('Photo, film', ['Photo, film']), ['Photo, film']);
+  assert.deepEqual(rows.rolesOf('', []), []);
 });

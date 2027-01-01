@@ -35,6 +35,12 @@ export function showDate(iso: string, now = today()) {
   return `${dayOf(iso)} ${monthOf(iso)}${year === now.slice(0, 4) ? '' : ` ${year}`}`;
 }
 
+/** Where an item stands: delivered, promised or neither. */
+export function deliveryNote(item: { promised_on: string | null; delivered_on: string | null }) {
+  if (item.delivered_on) return `Delivered ${showDate(item.delivered_on)}`;
+  return item.promised_on ? `Promised by ${showDate(item.promised_on)}` : 'No promised date';
+}
+
 export function isIsoDate(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && toIso(fromIso(value)) === value;
 }

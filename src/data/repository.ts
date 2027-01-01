@@ -257,18 +257,27 @@ export function deletePerson(db: Db, id: string) {
 
 // ---------- Crew of a work ----------
 
-export type CrewInput = { name: string; phone: string; role: string; pay: { eventId: string; pay: number }[] };
+/** A person can work events, be responsible for items, or both. */
+export type CrewInput = {
+  name: string; phone: string; role: string; pay: { eventId: string; pay: number }[]; items: { itemId: string; pay: number }[];
+};
 
-async function savePay(db: Db, crewId: string, pay: CrewInput['pay']) {
+async function savePay(db: Db, crewId: string, { pay, items }: Pick<CrewInput, 'pay' | 'items'>) {
+  if (pay.length + items.length === 0) throw new Error('Switch on an event they work or an item they deliver.');
   const paid = await db.getFirstAsync<{ sum: number }>(
     'SELECT COALESCE(SUM(amount), 0) AS sum FROM payouts WHERE crew_work_id = ?', crewId);
-  if (pay.reduce((sum, entry) => sum + entry.pay, 0) < (paid?.sum ?? 0)) {
+  if ([...pay, ...items].reduce((sum, entry) => sum + entry.pay, 0) < (paid?.sum ?? 0)) {
     throw new Error('The total cannot be less than what is already paid.');
   }
   await db.runAsync('DELETE FROM crew_events WHERE crew_work_id = ?', crewId);
   for (const entry of pay) {
     await db.runAsync('INSERT INTO crew_events (crew_work_id, event_id, pay) VALUES (?, ?, ?)',
       crewId, entry.eventId, entry.pay);
+  }
+  await db.runAsync('DELETE FROM crew_items WHERE crew_work_id = ?', crewId);
+  for (const entry of items) {
+    await db.runAsync('INSERT INTO crew_items (crew_work_id, item_id, pay) VALUES (?, ?, ?)',
+      crewId, entry.itemId, entry.pay);
   }
 }
 
@@ -291,15 +300,15 @@ export function addCrew(db: Db, workId: string, crew: CrewInput) {
     const id = newId();
     await db.runAsync('INSERT INTO crew_work (id, work_id, person_id, role) VALUES (?, ?, ?, ?)',
       id, workId, personId, crew.role);
-    await savePay(db, id, crew.pay);
+    await savePay(db, id, crew);
     return id;
   });
 }
 
-export function updateCrew(db: Db, crewId: string, crew: Pick<CrewInput, 'role' | 'pay'>) {
+export function updateCrew(db: Db, crewId: string, crew: Pick<CrewInput, 'role' | 'pay' | 'items'>) {
   return write(db, async () => {
     await db.runAsync('UPDATE crew_work SET role = ? WHERE id = ?', crew.role, crewId);
-    await savePay(db, crewId, crew.pay);
+    await savePay(db, crewId, crew);
   });
 }
 
@@ -308,9 +317,10 @@ export const deleteCrew = (db: Db, crewId: string) =>
 
 async function leftFor(db: Db, crewId: string, exceptId = '') {
   const row = await db.getFirstAsync<{ left: number }>(
-    `SELECT (SELECT COALESCE(SUM(pay), 0) FROM crew_events WHERE crew_work_id = ?) -
+    `SELECT (SELECT COALESCE(SUM(pay), 0) FROM crew_events WHERE crew_work_id = ?) +
+            (SELECT COALESCE(SUM(pay), 0) FROM crew_items WHERE crew_work_id = ?) -
             (SELECT COALESCE(SUM(amount), 0) FROM payouts WHERE crew_work_id = ? AND id <> ?) AS left`,
-    crewId, crewId, exceptId);
+    crewId, crewId, crewId, exceptId);
   return row?.left ?? 0;
 }
 
@@ -350,8 +360,12 @@ export const deletePayout = (db: Db, id: string) =>
 export type ItemInput = Pick<ItemRow, 'name' | 'promised_on'>;
 
 export const addItem = (db: Db, workId: string, item: ItemInput) =>
-  write(db, () => db.runAsync('INSERT INTO items (id, work_id, name, promised_on) VALUES (?, ?, ?, ?)',
-    newId(), workId, item.name.trim(), item.promised_on));
+  write(db, async () => {
+    const id = newId();
+    await db.runAsync('INSERT INTO items (id, work_id, name, promised_on) VALUES (?, ?, ?, ?)',
+      id, workId, item.name.trim(), item.promised_on);
+    return id;
+  });
 
 export const updateItem = (db: Db, id: string, item: ItemInput) =>
   write(db, () => db.runAsync('UPDATE items SET name = ?, promised_on = ? WHERE id = ?',

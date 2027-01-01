@@ -80,7 +80,20 @@ CREATE TABLE expenses (
 CREATE INDEX expenses_by_work ON expenses(work_id);
 `;
 
-/** Runs when the app opens. For later changes add "if (version < 4)" below, never edit V1 to V3. */
+/** A person can also be responsible for items to deliver, with pay for each. 0 means it is part of their other pay. */
+export const SCHEMA_V4 = `
+CREATE TABLE crew_items (
+  crew_work_id TEXT NOT NULL REFERENCES crew_work(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  pay INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (crew_work_id, item_id)
+);
+CREATE INDEX crew_items_by_item ON crew_items(item_id);
+`;
+
+const DELIVERY_ROLES = ['Album design', 'Photo editing', 'Video editing'];
+
+/** Runs when the app opens. For later changes add "if (version < 5)" below, never edit V1 to V4. */
 export async function openStorage(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -113,6 +126,18 @@ export async function openStorage(db: SQLiteDatabase) {
     await db.withTransactionAsync(async () => {
       await db.execAsync(SCHEMA_V3);
       await db.execAsync('PRAGMA user_version = 3');
+    });
+  }
+  if (version < 4) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(SCHEMA_V4);
+      // The roles that were there stay, in the same order.
+      const saved = await db.getFirstAsync<{ value: string }>(`SELECT value FROM settings WHERE key = 'roles'`);
+      const roles: string[] = saved ? JSON.parse(saved.value) : [];
+      const isThere = (name: string) => roles.some((role) => role.trim().toLowerCase() === name.toLowerCase());
+      await db.runAsync(`INSERT OR REPLACE INTO settings (key, value) VALUES ('roles', ?)`,
+        JSON.stringify([...roles, ...DELIVERY_ROLES.filter((name) => !isThere(name))]));
+      await db.execAsync('PRAGMA user_version = 4');
     });
   }
 }

@@ -90,10 +90,10 @@ export default function Home() {
       )}
       hint={works.length > 0
         ? <Txt size={14} color="muted">Press and hold a work to select more than one.</Txt> : undefined}
-    >
-      {all.length > 0 && <SearchField label="Search works" value={search} onChange={setSearch} />}
-      {!searching && (
-        <HeroPanel label="Clients owe you" amount={rupees(owed)} onPress={() => router.push('/owed/clients')}>
+      search={all.length > 0 && <SearchField label="Search works" value={search} onChange={setSearch} />}
+      searchText={search}
+      cards={searching ? [] : [
+        <HeroPanel key="money" label="Clients owe you" amount={rupees(owed)} onPress={() => router.push('/owed/clients')}>
           {budgets > 0 && (
             <View style={styles.meter}>
               <Meter part={paidPart(budgets, budgets - owed)} />
@@ -109,24 +109,24 @@ export default function Home() {
             <Txt size={17} w={700}>{rupees(crew)}</Txt>
             <Icon name="next" size={20} color="primary" />
           </Pressable>
-        </HeroPanel>
-      )}
-      {!searching && next && (
-        <Card style={styles.row} onPress={() => openWork(next.work_id)}>
-          <View style={styles.date}>
-            <Txt size={20} line={24} w={700} color="primary" maxFontSizeMultiplier={1.2}>{dayOf(next.date)}</Txt>
-            <Txt size={12} line={16} w={700} color="primary" maxFontSizeMultiplier={1.2}>{monthOf(next.date)}</Txt>
-          </View>
-          <View style={styles.fill}>
-            <Txt w={700}>{next.name}, {next.client}</Txt>
-            <Txt size={14} color="muted">
-              <Txt size={14} w={700} color="primary">{whenIs(next.date, today)}</Txt>, {next.place}
-            </Txt>
-          </View>
-          <Icon name="next" size={20} />
-        </Card>
-      )}
-      {used.size > 0 && (
+        </HeroPanel>,
+        next && (
+          <Card key="next" style={styles.row} onPress={() => openWork(next.work_id)}>
+            <View style={styles.date}>
+              <Txt size={20} line={24} w={700} color="primary" maxFontSizeMultiplier={1.2}>{dayOf(next.date)}</Txt>
+              <Txt size={12} line={16} w={700} color="primary" maxFontSizeMultiplier={1.2}>{monthOf(next.date)}</Txt>
+            </View>
+            <View style={styles.fill}>
+              <Txt w={700}>{next.name}, {next.client}</Txt>
+              <Txt size={14} color="muted">
+                <Txt size={14} w={700} color="primary">{whenIs(next.date, today)}</Txt>, {next.place}
+              </Txt>
+            </View>
+            <Icon name="next" size={20} />
+          </Card>
+        ),
+      ]}
+      filters={used.size > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters} contentContainerStyle={styles.pills}>
           <ChoicePill label="All" on={filter === 'all'} onPress={() => setPicked('all')} />
           {[...used].map(([id, name]) => (
@@ -134,7 +134,7 @@ export default function Home() {
           ))}
         </ScrollView>
       )}
-    </TabList>
+    />
   );
 }
 

@@ -1,5 +1,7 @@
 import type { QuoteEvent, QuoteItem, Quote } from '@/quote/types';
 
+import { CREW_AGREED } from './crewPay';
+
 /** Rows as they come out of the database, and the queries that more than one screen uses. */
 
 export type WorkTypeRow = {
@@ -56,7 +58,7 @@ export type WorkSummary = WorkRow & {
 export const WORK_SUMMARIES = `
 WITH
   got AS (SELECT work_id, SUM(amount) AS total FROM payments GROUP BY work_id),
-  agreed AS (SELECT crew_work_id, SUM(pay) AS total FROM crew_events GROUP BY crew_work_id),
+  agreed AS (${CREW_AGREED}),
   paid AS (SELECT crew_work_id, SUM(amount) AS total FROM payouts GROUP BY crew_work_id),
   crew AS (
     SELECT c.work_id, SUM(MAX(0, COALESCE(agreed.total, 0) - COALESCE(paid.total, 0))) AS total
@@ -114,6 +116,9 @@ export function splitList(text: string) {
     return true;
   });
 }
+
+/** "Video, Album design" -> both roles. A saved role that has a comma in its own name stays whole. */
+export const rolesOf = (text: string, known: string[]) => (known.includes(text) ? [text] : splitList(text));
 
 /** True when every word of the search is somewhere in the text, in any order. */
 export function matches(text: string, search: string) {

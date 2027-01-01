@@ -5,23 +5,27 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Card } from '@/components/Card';
 import { HeroPanel } from '@/components/HeroPanel';
 import { Icon } from '@/components/Icon';
+import { ItemPayLine } from '@/components/ItemPayLine';
 import { LinkButton, PillButton } from '@/components/PillButton';
 import { Screen } from '@/components/Screen';
 import { countOf } from '@/components/Selection';
 import { recordPayout, settlePeople } from '@/components/settle';
 import { Txt } from '@/components/Txt';
-import { ALL_CREW_EVENTS, CREW_OWED, leftToPay, type CrewEventPay, type CrewOwed } from '@/data/crewPay';
+import {
+  ALL_CREW_EVENTS, ALL_CREW_ITEMS, CREW_OWED, leftToPay, type CrewEventPay, type CrewItemPay, type CrewOwed,
+} from '@/data/crewPay';
 import { showDate } from '@/data/dates';
 import { useLoadedRows } from '@/data/db';
 import { rupees } from '@/data/totals';
 import { colors } from '@/theme/colors';
 
-/** Who you owe, and for which events. A person is paid for a whole work, so what is paid comes off the work. */
+/** Who you owe, and for which events and items. A person is paid for a whole work, so what is paid comes off the work. */
 export default function OweCrew() {
   const db = useSQLiteContext();
   const rows = useLoadedRows<CrewOwed>(CREW_OWED);
   const events = useLoadedRows<CrewEventPay>(ALL_CREW_EVENTS);
-  if (!rows || !events) return <Screen title="You owe crew" />;
+  const items = useLoadedRows<CrewItemPay>(ALL_CREW_ITEMS);
+  if (!rows || !events || !items) return <Screen title="You owe crew" />;
 
   const owed = rows.map((row) => ({ ...row, left: leftToPay(row) }));
   const sum = (list: typeof owed) => list.reduce((total, row) => total + row.left, 0);
@@ -62,6 +66,9 @@ export default function OweCrew() {
                   <Txt size={15} color="muted" style={styles.shrink}>{event.name}, {showDate(event.date)}</Txt>
                   <Txt size={15} w={700}>{rupees(event.pay)}</Txt>
                 </View>
+              ))}
+              {items.filter((item) => item.crew_work_id === work.id).map((item) => (
+                <ItemPayLine key={item.item_id} item={item} />
               ))}
               {work.paid > 0 && (
                 <View style={styles.line}>
