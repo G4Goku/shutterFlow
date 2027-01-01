@@ -12,9 +12,10 @@ const ADDED_IN: Record<string, number> = { expenses: 2, crew_items: 3 };
 type Kind =
   | 'text' | 'text?' | 'int' | 'flag' | 'date' | 'date?' | 'json'
   | 'names' | 'quoteEvents' | 'quoteItems' | 'values' | 'status';
-type Row = Record<string, string | number | null>;
+export type Row = Record<string, string | number | null>;
+export type Tables = Record<string, Row[]>;
 /** The app was called ShutterFlow. The mark in the file stays, so old and new backups both restore. */
-export type Backup = { app: 'ShutterFlow'; version: number; exportedAt: string; tables: Record<string, Row[]> };
+export type Backup = { app: 'ShutterFlow'; version: number; exportedAt: string; tables: Tables };
 
 /** Parents come before children, so rows can go back in this order. */
 const TABLES: Record<string, Record<string, Kind>> = {
@@ -103,7 +104,7 @@ export function readBackup(text: string): Backup {
   }
   if (!isText(data.exportedAt) || Number.isNaN(Date.parse(data.exportedAt))) throw broken('no date');
 
-  const tables: Record<string, Row[]> = {};
+  const tables: Tables = {};
   const ids: Record<string, Set<unknown>> = {};
   for (const [table, columns] of Object.entries(TABLES)) {
     const isNewer = (ADDED_IN[table] ?? 1) > (data.version as number);
@@ -140,31 +141,41 @@ export function readBackup(text: string): Backup {
   return { app: 'ShutterFlow', version: data.version as number, exportedAt: data.exportedAt, tables };
 }
 
+/** Every row of every table, oldest first. Call it inside write(), so it never sees half of a save. */
+export async function readTables(db: SQLiteDatabase) {
+  const tables: Tables = {};
+  for (const [table, columns] of Object.entries(TABLES)) {
+    tables[table] = await db.getAllAsync<Row>(`SELECT ${Object.keys(columns).join(', ')} FROM ${table} ORDER BY rowid`);
+  }
+  return tables;
+}
+
 /** Every table as one JSON text. */
 export function makeBackup(db: SQLiteDatabase): Promise<string> {
-  // Goes through the write queue, so the file never holds half of a save.
   return write(db, async () => {
-    const tables: Backup['tables'] = {};
-    for (const [table, columns] of Object.entries(TABLES)) {
-      tables[table] = await db.getAllAsync<Row>(
-        `SELECT ${Object.keys(columns).join(', ')} FROM ${table} ORDER BY rowid`);
-    }
     const backup: Backup = {
-      app: 'ShutterFlow', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), tables,
+      app: 'ShutterFlow', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), tables: await readTables(db),
     };
     return JSON.stringify(backup);
   });
 }
 
-/** Replaces all data in one transaction. If any row fails, the old data stays. */
-export function restoreBackup(db: SQLiteDatabase, backup: Backup) {
-  return write(db, async () => {
-    for (const table of Object.keys(TABLES).reverse()) await db.runAsync(`DELETE FROM ${table}`);
-    for (const [table, columns] of Object.entries(TABLES)) {
-      const names = Object.keys(columns);
-      const sql = `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`;
-      for (const row of backup.tables[table]) await db.runAsync(sql, names.map((name) => row[name]));
-    }
-    await db.runAsync(`INSERT OR IGNORE INTO settings (key, value) VALUES ('roles', '[]'), ('extra_fields', '[]')`);
-  });
+/** Adds a row, or changes the one with the same id. Rows without an id of their own are only added. */
+export function putRow(db: SQLiteDatabase, table: string, row: Row) {
+  const names = Object.keys(TABLES[table]);
+  const key = names.find((name) => name === 'id' || name === 'key');
+  const update = key
+    ? ` ON CONFLICT (${key}) DO UPDATE SET ${names.slice(1).map((name) => `${name} = excluded.${name}`).join(', ')}` : '';
+  return db.runAsync(
+    `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})${update}`,
+    names.map((name) => row[name]));
+}
+
+/** Puts the file in place of everything. Call it inside write(), so the old data stays if any row fails. */
+export async function replaceAll(db: SQLiteDatabase, tables: Tables) {
+  for (const table of Object.keys(TABLES).reverse()) await db.runAsync(`DELETE FROM ${table}`);
+  for (const table of Object.keys(TABLES)) {
+    for (const row of tables[table]) await putRow(db, table, row);
+  }
+  await db.runAsync(`INSERT OR IGNORE INTO settings (key, value) VALUES ('roles', '[]'), ('extra_fields', '[]')`);
 }

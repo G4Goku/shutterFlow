@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { makeBackup, readBackup, restoreBackup } from '../src/data/backup';
+import { makeBackup, readBackup } from '../src/data/backup';
 import {
   ALL_CREW_EVENTS, ALL_CREW_ITEMS, CREW_ITEMS_FOR_WORK, CREW_OWED, CREW_PAY_FOR_WORK, leftToPay,
 } from '../src/data/crewPay';
 import { openStorage, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from '../src/data/db';
 import * as repo from '../src/data/repository';
+import { compareBackup, restoreBackup } from '../src/data/restore';
 import * as rows from '../src/data/rows';
 import { balanceDue, bookedOn } from '../src/data/totals';
 import { openPhone } from './phone.ts';
@@ -158,7 +159,6 @@ test('backup: everything comes back on a new phone, and a broken file changes no
   const text = await makeBackup(old);
 
   const phone = await fresh();
-  await wedding(phone);
   await restoreBackup(phone, readBackup(text));
   assert.deepEqual(await phone.getAllAsync(rows.WORK_SUMMARIES), await old.getAllAsync(rows.WORK_SUMMARIES));
   assert.deepEqual(JSON.parse(await makeBackup(phone)).tables, JSON.parse(text).tables);
@@ -186,7 +186,9 @@ test('backup: everything comes back on a new phone, and a broken file changes no
 
   const before = await makeBackup(phone);
   const twice = readBackup(text);
-  twice.tables.people.push(twice.tables.people[0]);
+  // The new work is fine, but the quote cannot be saved. Neither is added.
+  twice.tables.works.push({ ...twice.tables.works[0], id: 'new' });
+  twice.tables.quotes.push({ id: 'q', type_id: 'x', type_name: null, icon_key: 'x' });
   await assert.rejects(restoreBackup(phone, twice));
   assert.deepEqual(JSON.parse(await makeBackup(phone)).tables, JSON.parse(before).tables);
 });
@@ -380,9 +382,10 @@ test('people at events, people who only deliver, and people who do both', async 
     return JSON.stringify({ ...data, version });
   };
   assert.throws(() => readBackup(without(3)), /crew_items is missing/);
-  await restoreBackup(phone, readBackup(without(2)));
-  assert.equal(await count(phone, 'crew_items'), 0);
-  assert.equal(await count(phone, 'crew_work'), 3);
+  const older = await fresh();
+  await restoreBackup(older, readBackup(without(2)));
+  assert.equal(await count(older, 'crew_items'), 0);
+  assert.equal(await count(older, 'crew_work'), 3);
 
   await repo.deleteItem(db, film);
   assert.deepEqual(await agreed(), { Meera: 8000, Ravi: 5000, Sajan: 6000 });
@@ -407,4 +410,113 @@ test('updating version 3 keeps the crew and the roles, and adds the delivery rol
   assert.deepEqual(rows.rolesOf('Video, Album design', []), ['Video', 'Album design']);
   assert.deepEqual(rows.rolesOf('Photo, film', ['Photo, film']), ['Photo, film']);
   assert.deepEqual(rows.rolesOf('', []), []);
+});
+
+const quote = (id: string, client: string) => ({
+  id, typeId: 'wedding', typeName: 'Wedding', iconKey: 'rings', client, phone: null, pdfHeading: 'Bride side',
+  events: [], items: [], note: '', discount: 0, status: 'draft' as const, createdAt: '2026-12-01T00:00:00.000Z', workId: null,
+});
+const clients = async (db: any) => (await db.getAllAsync('SELECT client FROM works ORDER BY client')).map((row: any) => row.client);
+const tablesOf = async (db: any) => JSON.parse(await makeBackup(db)).tables;
+
+test('restore adds the works and quotes of the file, keeps those in the app, and adds nothing twice', async () => {
+  const old = await fresh();
+  const { workId, eve } = await wedding(old);
+  const crew = await repo.addCrew(old, workId, { name: 'Sajan', phone: '98470', role: 'Video', pay: [{ eventId: eve, pay: 5000 }], items: [] });
+  await repo.addPayout(old, crew, 1000, '2026-12-20');
+  await repo.saveQuote(old, quote('q1', 'Asha'));
+  const extraType = await repo.addWorkType(old, 'House warming', ['Ceremony']);
+  const warming = await repo.addWork(old, {
+    typeId: extraType, typeName: 'House warming', iconKey: 'camera', client: 'Binu', phone: '', budget: 9000, extraValues: {}, events: [], items: [],
+  });
+  const file = readBackup(await makeBackup(old));
+
+  // The other phone has its own work, quote, type with the same name, and its own Sajan.
+  const phone = await fresh();
+  const own = await wedding(phone);
+  await repo.updateWork(phone, own.workId, { client: 'Neha', phone: '', budget: 50000, notes: '', extraValues: {} });
+  await repo.addCrew(phone, own.workId, { name: 'sajan', phone: '', role: 'Video', pay: [{ eventId: own.eve, pay: 4000 }], items: [] });
+  await repo.saveQuote(phone, quote('q2', 'Devi'));
+  const sameType = await repo.addWorkType(phone, 'house warming', ['Ceremony']);
+  const neha = await summary(phone, own.workId);
+
+  const look = await compareBackup(phone, file);
+  assert.deepEqual([look.isNew, look.added, look.already, look.different, look.hasChanges],
+    [false, { works: 2, quotes: 1 }, { works: 0, quotes: 0 }, [], true]);
+  assert.deepEqual(await clients(phone), ['Neha']);
+  await restoreBackup(phone, file);
+  assert.deepEqual(await clients(phone), ['Anu & Rahul', 'Binu', 'Neha']);
+  assert.deepEqual(await summary(phone, own.workId), neha);
+  assert.deepEqual(await summary(phone, workId), await summary(old, workId));
+  assert.equal(await count(phone, 'quotes'), 2);
+  assert.equal(await count(phone, 'people'), 1);
+  assert.equal((await phone.getFirstAsync('SELECT phone FROM people')).phone, '98470');
+  assert.equal(await count(phone, 'work_types'), 6);
+  assert.equal((await phone.getFirstAsync('SELECT type_id FROM works WHERE id = ?', warming)).type_id, sameType);
+
+  // The same file again changes nothing.
+  const before = await tablesOf(phone);
+  const again = await compareBackup(phone, file);
+  assert.deepEqual([again.added, again.already, again.hasChanges], [{ works: 0, quotes: 0 }, { works: 2, quotes: 1 }, false]);
+  await restoreBackup(phone, file, true);
+  assert.deepEqual(await tablesOf(phone), before);
+});
+
+test('restore asks about a work that is not the same on both sides, and keeps one side whole', async () => {
+  const db = await fresh();
+  const { workId, eve } = await wedding(db);
+  await repo.addCrew(db, workId, { name: 'Sajan', phone: '', role: 'Video', pay: [{ eventId: eve, pay: 5000 }], items: [] });
+  await repo.addPayment(db, workId, { name: 'Advance', amount: 40000, date: '2026-12-01', method: 'UPI' });
+  await repo.saveQuote(db, quote('q1', 'Asha'));
+  const file = readBackup(await makeBackup(db));
+  const saved = await tablesOf(db);
+
+  await repo.addPayment(db, workId, { name: 'Second', amount: 10000, date: '2026-12-20', method: 'Cash' });
+  await repo.deleteEvent(db, eve);
+  // The quote became a work after the backup. The older draft must not undo that.
+  const made = await repo.addWork(db, {
+    typeId: 'wedding', typeName: 'Wedding', iconKey: 'rings', client: 'Asha', phone: '', budget: 1000, extraValues: {}, events: [], items: [], quoteId: 'q1',
+  });
+  const changed = await tablesOf(db);
+  assert.deepEqual((await compareBackup(db, file)).different, ['Anu & Rahul']);
+  await restoreBackup(db, file);
+  assert.deepEqual(await tablesOf(db), changed);
+
+  await restoreBackup(db, file, true);
+  const now = await tablesOf(db);
+  for (const table of ['events', 'payments', 'crew_work', 'crew_events']) assert.deepEqual(now[table], saved[table], table);
+  assert.deepEqual(await clients(db), ['Anu & Rahul', 'Asha']);
+  const q = await db.getFirstAsync('SELECT status, work_id FROM quotes');
+  assert.deepEqual([q.status, q.work_id], ['accepted', made]);
+
+  // Deleted after the backup: it comes back, once, and the quote of the app is linked to what is there.
+  await repo.deleteWork(db, workId);
+  await restoreBackup(db, file);
+  assert.deepEqual(await clients(db), ['Anu & Rahul', 'Asha']);
+  assert.equal((await compareBackup(db, file)).hasChanges, false);
+});
+
+test('restore takes changed starting types into an app that did not change them, and asks otherwise', async () => {
+  const old = await fresh();
+  await repo.changeTypeItems(old, 'wedding', (list) => [...list, 'Frame']);
+  const file = readBackup(await makeBackup(old));
+  const items = async (db: any) => JSON.parse((await db.getFirstAsync(`SELECT items FROM work_types WHERE id = 'wedding'`)).items);
+
+  const phone = await fresh();
+  await wedding(phone);
+  assert.deepEqual((await compareBackup(phone, file)).different, []);
+  await restoreBackup(phone, file);
+  assert.ok((await items(phone)).includes('Frame'));
+
+  const other = await fresh();
+  await repo.changeTypeItems(other, 'wedding', () => ['Mug']);
+  assert.deepEqual((await compareBackup(other, file)).different, ['Wedding type']);
+  await restoreBackup(other, file);
+  assert.deepEqual(await items(other), ['Mug']);
+  await restoreBackup(other, file, true);
+  assert.ok((await items(other)).includes('Frame'));
+  // A file with the starting types does not undo prices that were set.
+  await restoreBackup(other, readBackup(await makeBackup(await fresh())), true);
+  assert.ok((await items(other)).includes('Frame'));
+  assert.equal(await count(other, 'work_types'), 5);
 });

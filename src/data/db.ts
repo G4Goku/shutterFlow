@@ -91,7 +91,16 @@ CREATE TABLE crew_items (
 CREATE INDEX crew_items_by_item ON crew_items(item_id);
 `;
 
+const EVENT_ROLES = ['Second camera', 'Video', 'Assistant'];
 const DELIVERY_ROLES = ['Album design', 'Photo editing', 'Video editing'];
+/** What a new app starts with. */
+export const DEFAULT_ROLES = [...EVENT_ROLES, ...DELIVERY_ROLES];
+
+/** The starting work types as rows, with the columns in the order of the table. */
+export const seedRows = () => workTypeSeed.map((type, index) => ({
+  id: type.id, name: type.name, icon_key: type.iconKey, events: JSON.stringify(type.events), items: JSON.stringify(type.items),
+  quote_items: JSON.stringify(type.quoteItems), pdf_heading: type.pdfHeading, quote_note: type.quoteNote, sort_order: index,
+}));
 
 /** Runs when the app opens. For later changes add "if (version < 5)" below, never edit V1 to V4. */
 export async function openStorage(db: SQLiteDatabase) {
@@ -101,17 +110,14 @@ export async function openStorage(db: SQLiteDatabase) {
   if (version < 1) {
     await db.withTransactionAsync(async () => {
       await db.execAsync(SCHEMA_V1);
-      for (const [index, type] of workTypeSeed.entries()) {
+      for (const row of seedRows()) {
         await db.runAsync(
           `INSERT INTO work_types
              (id, name, icon_key, events, items, quote_items, pdf_heading, quote_note, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          type.id, type.name, type.iconKey, JSON.stringify(type.events), JSON.stringify(type.items),
-          JSON.stringify(type.quoteItems), type.pdfHeading, type.quoteNote, index,
-        );
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, Object.values(row));
       }
       await db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?), (?, ?)',
-        'roles', JSON.stringify(['Second camera', 'Video', 'Assistant']),
+        'roles', JSON.stringify(EVENT_ROLES),
         'extra_fields', JSON.stringify([]));
       await db.execAsync('PRAGMA user_version = 1');
     });

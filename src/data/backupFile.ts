@@ -22,5 +22,7 @@ export async function pickBackup() {
   // Some file apps do not know .json files, so every type can be picked and the content is checked.
   const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
   if (picked.canceled) return undefined;
-  return readBackup(await new File(picked.assets[0].uri).text());
+  const [asset] = picked.assets;
+  // Only a browser gives the file itself.
+  return readBackup(await (asset.file ?? new File(asset.uri)).text());
 }

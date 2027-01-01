@@ -8,14 +8,19 @@ import { attempt, confirm, notify, openForm, reasonOf } from '@/components/FormS
 import { PillButton } from '@/components/PillButton';
 import { AddChip, RemovableChip } from '@/components/RemovableChip';
 import { Logo, Screen, Section } from '@/components/Screen';
+import { countOf } from '@/components/Selection';
 import { Txt } from '@/components/Txt';
-import { restoreBackup } from '@/data/backup';
 import { exportBackup, pickBackup } from '@/data/backupFile';
 import { showDate, toIso } from '@/data/dates';
 import { useRows } from '@/data/db';
 import { changeSettingList, deletePerson, updatePerson } from '@/data/repository';
+import { compareBackup, restoreBackup } from '@/data/restore';
 import { PEOPLE, type PersonRow } from '@/data/rows';
 import { useSettings } from '@/data/useSettings';
+
+const worksAndQuotes = (n: { works: number; quotes: number }) => `${countOf(n.works, 'work')} and ${countOf(n.quotes, 'quote')}`;
+const APP = 'What is in the app';
+const FILE = 'What is in the file';
 
 export default function Settings() {
   const db = useSQLiteContext();
@@ -54,16 +59,24 @@ export default function Settings() {
   const restore = async () => {
     const backup = await pickBackup();
     if (!backup) return;
-    const { works, quotes } = backup.tables;
-    const yes = await confirm({
+    const { added, already, different, hasChanges } = await compareBackup(db, backup);
+    if (!hasChanges) return notify('Nothing to add', 'Everything in this file is already in the app.');
+    const names = different.length > 3 ? `${different.slice(0, 2).join(', ')} and ${different.length - 2} more` : different.join(', ');
+    openForm({
       title: 'Restore this backup?',
-      message: `Saved on ${showDate(toIso(new Date(backup.exportedAt)))}, with ${works.length} works and ${quotes.length} quotes. `
-        + 'It replaces everything in the app now.',
-      yes: 'Restore',
+      message: [
+        `Saved on ${showDate(toIso(new Date(backup.exportedAt)))}. It adds ${worksAndQuotes(added)}. Nothing in the app is deleted.`,
+        already.works + already.quotes > 0 && `${worksAndQuotes(already)} are already here and are not added again.`,
+        different.length > 0 && `Not the same in the app and in the file: ${names}.`,
+      ].filter(Boolean).join('\n\n'),
+      fields: different.length > 0 ? [{ key: 'keep', label: 'For these, keep', kind: 'choice', options: [APP, FILE] }] : [],
+      initial: { keep: APP },
+      saveLabel: 'Restore',
+      onSave: async (values) => {
+        const done = await restoreBackup(db, backup, values.keep === FILE);
+        notify('Backup restored', `Added ${worksAndQuotes(done.added)}.`);
+      },
     });
-    if (!yes) return;
-    await restoreBackup(db, backup);
-    notify('Backup restored', 'All your data is back.');
   };
 
   return (
@@ -91,7 +104,7 @@ export default function Settings() {
       <Card style={styles.card}>
         <Section title="Backup file" />
         <Txt size={14} color="muted" line={20}>
-          Save or restore all your data as one file. It is only on this phone until you save a copy somewhere else.
+          Save all your data as one file. It is only on this phone until you save a copy somewhere else. Restore adds what is missing and deletes nothing.
         </Txt>
         <Txt size={14} w={600} color={lastBackup ? 'ink' : 'due'}>
           {lastBackup ? `Last backup: ${showDate(lastBackup)}` : 'No backup yet'}

@@ -83,7 +83,8 @@ src/
     crewPay.ts *             crew totals and event lines for a work
     repository.ts            every insert, update and delete
     totals.ts                due, crew pay, share, next event
-    backup.ts                Phase 9
+    backup.ts                Phase 9, makes and checks the file
+    restore.ts               puts a backup file together with the app's data
   quote/
     types.ts *               quote types, total, 1,20,000 format
     buildQuotePdf.ts *       writes page 2 of the template
@@ -276,7 +277,7 @@ The PDF, download and share code is already in the starter. This phase builds th
 
 ### Phase 9: Backup
 - [x] Export every table to one JSON file with a `version` number, then open the share sheet
-- [x] Restore with `expo-document-picker`: check the whole file first, confirm, then replace the data in one transaction
+- [x] Restore with `expo-document-picker`: check the whole file first, confirm, then add it in one transaction (see Phase 15)
 - [x] Show the last backup date in Settings
 
 **Done when:** you can export, uninstall, reinstall and restore with every total unchanged. A broken file must leave current data untouched.
@@ -320,6 +321,14 @@ The PDF, download and share code is already in the starter. This phase builds th
 - [x] Tap the open tab again to go back to the top
 
 **Done when:** with one work or many, the cards never stop half hidden on the phone.
+
+### Phase 15: Restore adds, never replaces
+- [x] Works and quotes are matched by id. Those the app does not have are added, and nothing is there twice
+- [x] Nothing in the app is deleted. Only an app where nothing was ever added takes the file as it is
+- [x] A work, quote or type that is in both but not the same: ask which side to keep. A work is kept whole, with its money and crew
+- [x] People and types with the same name are not added twice. A quote that became a work keeps that work
+
+**Done when:** restoring an old file into an app with new works shows both, and restoring it again says there is nothing to add.
 
 ## 7. Build an installable app
 
